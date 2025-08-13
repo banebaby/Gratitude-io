@@ -9,6 +9,8 @@ export interface AnalyticsData {
   dailyTrends: { date: string; tips: number; amount: number }[];
   conversionRate: number;
   qrScans: number;
+  topHour: string; // Formatted peak hour like "8 PM"
+  earningsData: { date: string; amount: number; tips: number; avgTip: number }[];
 }
 
 export interface HeatmapData {
@@ -40,8 +42,18 @@ export class AnalyticsService {
         .sort((a, b) => b.tips - a.tips)
         .slice(0, 5);
       
-      // Group by day for trends
+      // Format top peak hour for display
+      const topHourData = peakHours.find(h => h.tips > 0);
+      const topHour = topHourData ? this.formatHour(topHourData.hour) : 'N/A';
+      
+      // Group by day for trends and create earnings data
       const dailyTrends = this.groupTipsByDay(tips, days);
+      const earningsData = dailyTrends.map(day => ({
+        date: day.date,
+        amount: day.amount,
+        tips: day.tips,
+        avgTip: day.tips > 0 ? day.amount / day.tips : 0
+      }));
       
       return {
         totalTips,
@@ -50,7 +62,9 @@ export class AnalyticsService {
         peakHours,
         dailyTrends,
         conversionRate,
-        qrScans: qrScans.length
+        qrScans: qrScans.length,
+        topHour,
+        earningsData
       };
     } catch (error) {
       console.error('Analytics calculation error:', error);
@@ -137,8 +151,17 @@ export class AnalyticsService {
       peakHours: [],
       dailyTrends: [],
       conversionRate: 0,
-      qrScans: 0
+      qrScans: 0,
+      topHour: 'N/A',
+      earningsData: []
     };
+  }
+
+  private formatHour(hour: number): string {
+    if (hour === 0) return '12 AM';
+    if (hour === 12) return '12 PM';
+    if (hour < 12) return `${hour} AM`;
+    return `${hour - 12} PM`;
   }
   
   private getEmptyHeatmap(): HeatmapData[] {
@@ -187,14 +210,29 @@ export class AnalyticsService {
       }
     }
     
+    const mockHourlyData = this.groupTipsByHour(mockTips);
+    const mockPeakHours = mockHourlyData.sort((a, b) => b.tips - a.tips).slice(0, 5);
+    const mockDailyTrends = this.groupTipsByDay(mockTips, 30);
+    const topHourData = mockPeakHours.find(h => h.tips > 0);
+    const mockTopHour = topHourData ? this.formatHour(topHourData.hour) : 'N/A';
+    
+    const mockEarningsData = mockDailyTrends.map(day => ({
+      date: day.date,
+      amount: day.amount,
+      tips: day.tips,
+      avgTip: day.tips > 0 ? day.amount / day.tips : 0
+    }));
+
     return {
       totalTips: mockTips.length,
       totalAmount: mockTips.reduce((sum, tip) => sum + tip.amount, 0),
       averageTip: mockTips.length > 0 ? mockTips.reduce((sum, tip) => sum + tip.amount, 0) / mockTips.length : 0,
-      peakHours: this.groupTipsByHour(mockTips).sort((a, b) => b.tips - a.tips).slice(0, 5),
-      dailyTrends: this.groupTipsByDay(mockTips, 30),
+      peakHours: mockPeakHours,
+      dailyTrends: mockDailyTrends,
       conversionRate: 24.5, // Mock conversion rate
-      qrScans: Math.floor(mockTips.length / 0.245) // Mock QR scans based on conversion
+      qrScans: Math.floor(mockTips.length / 0.245), // Mock QR scans based on conversion
+      topHour: mockTopHour,
+      earningsData: mockEarningsData
     };
   }
 }

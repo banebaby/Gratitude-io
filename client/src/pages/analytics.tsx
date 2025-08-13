@@ -276,80 +276,80 @@ export default function Analytics() {
             </div>
           </div>
 
-          {/* Key Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+          {/* Key Metrics - Enhanced Mobile/Desktop Responsiveness */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
             {/* Total Earnings */}
-            <div className="glass-smooth p-4 md:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-emerald-500/20 to-transparent rounded-full -translate-y-8 translate-x-8" />
+            <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-total-earnings">
+              <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-emerald-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <DollarSign className="w-8 h-8 text-emerald-400" />
-                  <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
+                <div className="flex items-center justify-between mb-2 md:mb-3">
+                  <DollarSign className="w-6 h-6 md:w-8 md:h-8 text-emerald-400 flex-shrink-0" />
+                  <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs">
                     Total
                   </Badge>
                 </div>
-                <div className="space-y-2">
-                  <p className="text-3xl font-bold text-white">
+                <div className="space-y-1 md:space-y-2">
+                  <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
                     ${data.totalEarnings.toFixed(2)}
                   </p>
-                  <p className="text-sm text-slate-400">From {data.totalTips} tips</p>
+                  <p className="text-xs md:text-sm text-slate-400">From {data.totalTips} tips</p>
                 </div>
               </div>
             </div>
 
             {/* Average Tip */}
-            <div className="glass-smooth p-4 md:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-teal-500/20 to-transparent rounded-full -translate-y-8 translate-x-8" />
+            <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-average-tip">
+              <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-teal-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <Target className="w-8 h-8 text-teal-400" />
-                  <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/30">
-                    Average
+                <div className="flex items-center justify-between mb-2 md:mb-3">
+                  <Target className="w-6 h-6 md:w-8 md:h-8 text-teal-400 flex-shrink-0" />
+                  <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/30 text-xs">
+                    Avg
                   </Badge>
                 </div>
-                <div className="space-y-2">
-                  <p className="text-3xl font-bold text-white">
+                <div className="space-y-1 md:space-y-2">
+                  <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
                     ${data.avgTip.toFixed(2)}
                   </p>
-                  <p className="text-sm text-slate-400">Per transaction</p>
+                  <p className="text-xs md:text-sm text-slate-400">Per tip</p>
                 </div>
               </div>
             </div>
 
             {/* QR Scans */}
-            <div className="glass-smooth p-4 md:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/20 to-transparent rounded-full -translate-y-8 translate-x-8" />
+            <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-qr-scans">
+              <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-blue-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <TrendingUp className="w-8 h-8 text-blue-400" />
-                  <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30">
+                <div className="flex items-center justify-between mb-2 md:mb-3">
+                  <TrendingUp className="w-6 h-6 md:w-8 md:h-8 text-blue-400 flex-shrink-0" />
+                  <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs">
                     Scans
                   </Badge>
                 </div>
-                <div className="space-y-2">
-                  <p className="text-3xl font-bold text-white">
-                    {data.qrScans}
+                <div className="space-y-1 md:space-y-2">
+                  <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
+                    {data.qrScans.toLocaleString()}
                   </p>
-                  <p className="text-sm text-slate-400">Total scans</p>
+                  <p className="text-xs md:text-sm text-slate-400">Total scans</p>
                 </div>
               </div>
             </div>
 
-            {/* Peak Hour */}
-            <div className="glass-smooth p-4 md:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-500/20 to-transparent rounded-full -translate-y-8 translate-x-8" />
+            {/* Peak Hour - Now with proper formatted time */}
+            <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-peak-hour">
+              <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-purple-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <Activity className="w-8 h-8 text-purple-400" />
-                  <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30">
+                <div className="flex items-center justify-between mb-2 md:mb-3">
+                  <Activity className="w-6 h-6 md:w-8 md:h-8 text-purple-400 flex-shrink-0" />
+                  <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 text-xs">
                     Peak
                   </Badge>
                 </div>
-                <div className="space-y-2">
-                  <p className="text-3xl font-bold text-white">
-                    {data.topHour || '8 PM'}
+                <div className="space-y-1 md:space-y-2">
+                  <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words" data-testid="text-peak-hour">
+                    {data.topHour || 'N/A'}
                   </p>
-                  <p className="text-sm text-slate-400">Peak activity</p>
+                  <p className="text-xs md:text-sm text-slate-400">Peak activity</p>
                 </div>
               </div>
             </div>

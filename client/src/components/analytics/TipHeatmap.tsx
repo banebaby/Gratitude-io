@@ -51,13 +51,20 @@ export function TipHeatmap({ data }: TipHeatmapProps) {
     }
   };
 
+  const formatHour = (hour: number): string => {
+    if (hour === 0) return '12 AM';
+    if (hour === 12) return '12 PM';
+    if (hour < 12) return `${hour} AM`;
+    return `${hour - 12} PM`;
+  };
+
   const formatTooltip = (dayIndex: number, hour: number) => {
     const entry = getHeatmapEntry(dayIndex, hour);
     const day = days[dayIndex];
     const tipCount = entry?.count || 0;
     const tipAmount = entry?.amount || 0;
     
-    return `${day} at ${hour}:00\n${tipCount} tips • $${tipAmount.toFixed(2)}`;
+    return `${day} at ${formatHour(hour)}\n${tipCount} tips • $${tipAmount.toFixed(2)}`;
   };
 
   return (
@@ -116,7 +123,7 @@ export function TipHeatmap({ data }: TipHeatmapProps) {
                 >
                   {/* Enhanced tooltip */}
                   <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-black/90 backdrop-blur text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 z-50 whitespace-nowrap pointer-events-none border border-white/10">
-                    <div className="font-medium">{day} • {hour}:00</div>
+                    <div className="font-medium">{day} • {formatHour(hour)}</div>
                     <div className="text-emerald-300">${(entry?.amount || 0).toFixed(2)} from {entry?.count || 0} tips</div>
                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 -mt-px">
                       <div className="w-2 h-2 bg-black/90 border border-white/10 rotate-45"></div>
