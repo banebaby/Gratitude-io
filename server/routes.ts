@@ -1164,10 +1164,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         earnings: 0
       }));
 
-      // Track approval/denial stats for proper conversion rate
-      let approvedTips = 0;
-      let deniedTips = 0;
-
       for (const profile of profiles) {
         const profileTips = await storage.getProfileTips(profile.id);
         const profileScans = await storage.getQrScansByProfile(profile.id);
@@ -1175,56 +1171,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalScans += profileScans.length;
         
         profileTips.forEach(tip => {
-          // Count approval and denial stats for conversion rate
-          if (tip.status === 'denied') {
-            deniedTips += 1;
-            return; // Don't process denied tips further
+          // CRITICAL: Only count approved tips in analytics
+          if (tip.verificationStatus !== 'approved') {
+            return; // Skip unapproved tips
           }
           
-          // Only process approved or verified tips for analytics
-          if (tip.verificationStatus === 'approved' || (tip.verificationStatus === 'verified' && tip.status !== 'denied')) {
-            approvedTips += 1;
-            totalTips += 1;
-            const amount = parseFloat(tip.amount);
-            totalEarnings += amount;
+          totalTips += 1; // Count only approved tips
+          const amount = parseFloat(tip.amount);
+          totalEarnings += amount;
+          
+          // Calculate today's earnings from verified+approved tips only
+          if (tip.createdAt && tip.createdAt.toISOString().split('T')[0] === today) {
+            todayEarnings += amount;
+          }
+          
+          // Group by payment method
+          if (tip.paymentMethod === 'venmo') methodData.venmo += amount;
+          else if (tip.paymentMethod === 'cashapp') methodData.cashapp += amount;
+          else if (tip.paymentMethod === 'stripe') methodData.stripe += amount;
+          else if (tip.paymentMethod === 'zelle') methodData.zelle += amount;
+          
+          // Group by hour and day for analytics calculations
+          if (tip.createdAt) {
+            const hour = new Date(tip.createdAt).getHours();
+            const dayOfWeek = new Date(tip.createdAt).getDay(); // 0 = Sunday, 1 = Monday, etc.
+            hourlyData[hour].tips += 1;
+            hourlyData[hour].earnings += amount;
             
-            // Calculate today's earnings from verified+approved tips only
-            if (tip.createdAt && tip.createdAt.toISOString().split('T')[0] === today) {
-              todayEarnings += amount;
-            }
-            
-            // Group by payment method
-            if (tip.paymentMethod === 'venmo') methodData.venmo += amount;
-            else if (tip.paymentMethod === 'cashapp') methodData.cashapp += amount;
-            else if (tip.paymentMethod === 'stripe') methodData.stripe += amount;
-            else if (tip.paymentMethod === 'zelle') methodData.zelle += amount;
-            
-            // Group by hour and day for analytics calculations
-            if (tip.createdAt) {
-              const hour = new Date(tip.createdAt).getHours();
-              const dayOfWeek = new Date(tip.createdAt).getDay(); // 0 = Sunday, 1 = Monday, etc.
-              hourlyData[hour].tips += 1;
-              hourlyData[hour].earnings += amount;
-              
-              // Track daily earnings for best day calculation
-              if (!dailyData[dayOfWeek]) dailyData[dayOfWeek] = { earnings: 0, tips: 0 };
-              dailyData[dayOfWeek].earnings += amount;
-              dailyData[dayOfWeek].tips += 1;
-            }
+            // Track daily earnings for best day calculation
+            if (!dailyData[dayOfWeek]) dailyData[dayOfWeek] = { earnings: 0, tips: 0 };
+            dailyData[dayOfWeek].earnings += amount;
+            dailyData[dayOfWeek].tips += 1;
           }
         });
       }
 
       const avgTip = totalTips > 0 ? totalEarnings / totalTips : 0;
-      
-      // Calculate two key conversion rates:
-      // 1. Tip Approval Rate: approved vs denied tips 
-      const tipApprovalRate = (approvedTips + deniedTips) > 0 ? (approvedTips / (approvedTips + deniedTips)) * 100 : 0;
-      // 2. QR Scan to Tip Rate: QR scans that resulted in approved tips
-      const scanToTipRate = totalScans > 0 ? (approvedTips / totalScans) * 100 : 0;
-      
-      // Use the more meaningful metric - scan to tip conversion rate
-      const conversionRate = scanToTipRate;
+      const conversionRate = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
       
       // Calculate real peak hour from hourly data
       const peakHour = hourlyData.reduce((peak, current) => 
@@ -1277,11 +1260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { method: 'Zelle', value: methodData.zelle, percentage: totalEarnings > 0 ? parseFloat((methodData.zelle / totalEarnings * 100).toFixed(1)) : 0 }
         ],
         hourlyData: hourlyData.filter(h => h.tips > 0 || h.earnings > 0),
-        qrScans: totalScans,
-        approvedTips,
-        deniedTips,
-        tipApprovalRate: parseFloat((typeof tipApprovalRate === 'number' && isFinite(tipApprovalRate) ? tipApprovalRate : 0).toFixed(1)),
-        scanToTipRate: parseFloat((typeof scanToTipRate === 'number' && isFinite(scanToTipRate) ? scanToTipRate : 0).toFixed(1))
+        qrScans: totalScans
       });
     } catch (error) {
       console.error('Error fetching analytics:', error);

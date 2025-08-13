@@ -89,10 +89,6 @@ export default function Analytics() {
       qrScans: 0,
       pendingApprovals: 0,
       approvedCount: 0,
-      approvedTips: 0,
-      deniedTips: 0,
-      tipApprovalRate: 0,
-      scanToTipRate: 0,
       recentActivity: [],
       earningsData: [],
       paymentMethods: { venmo: 0, cashapp: 0, zelle: 0 }
@@ -101,29 +97,20 @@ export default function Analytics() {
     return analyticsData ? { ...defaultData, ...analyticsData } : defaultData;
   }, [analyticsData]);
 
-  // Performance optimization - memoized calculations with best conversion metric
+  // Performance optimization - memoized calculations
   const performanceMetrics = useMemo(() => {
     const totalScans = data.qrScans || 0;
-    const approvedTips = data.approvedTips || data.totalTips || 0;
-    const deniedTips = data.deniedTips || 0;
-    
-    // Primary metric: QR Scan to Completed Tip Rate (most business-critical)
-    const scanToTipRate = totalScans > 0 ? ((approvedTips / totalScans) * 100) : 0;
-    
-    // Secondary metric: Tip Approval Rate (for tip quality insights)
-    const tipApprovalRate = (approvedTips + deniedTips) > 0 ? ((approvedTips / (approvedTips + deniedTips)) * 100) : 100;
-    
-    const avgTipAmount = approvedTips > 0 ? (data.totalEarnings / approvedTips) : 0;
+    const totalTips = data.totalTips || 0;
+    const conversionRate = totalScans > 0 ? ((totalTips / totalScans) * 100).toFixed(1) : '0.0';
+    const avgTipAmount = totalTips > 0 ? (data.totalEarnings / totalTips).toFixed(2) : '0.00';
     
     return {
-      conversionRate: `${scanToTipRate.toFixed(1)}%`,
-      tipApprovalRate: `${tipApprovalRate.toFixed(1)}%`,
-      avgTipAmount: `$${avgTipAmount.toFixed(2)}`,
+      conversionRate: `${conversionRate}%`,
+      avgTipAmount: `$${avgTipAmount}`,
       totalScans,
-      approvedTips,
-      deniedTips
+      totalTips
     };
-  }, [data.qrScans, data.totalTips, data.totalEarnings, data.approvedTips, data.deniedTips]);
+  }, [data.qrScans, data.totalTips, data.totalEarnings]);
 
   // Performance optimization with background prefetching
   useEffect(() => {

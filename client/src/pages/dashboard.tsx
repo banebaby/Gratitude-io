@@ -146,12 +146,12 @@ export default function Dashboard() {
           <div className="glass-smooth border border-purple-500/20 bg-gradient-to-br from-purple-500/10 to-pink-500/5 p-4 md:p-5 relative">
             <div className="flex items-center justify-between mb-4">
               <BarChart3 className="w-8 h-8 text-purple-400" />
-              <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full">Success</span>
+              <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full">Rate</span>
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium text-purple-100">Tip Success Rate</p>
+              <p className="text-sm font-medium text-purple-100">Conversion</p>
               <p className={`text-2xl font-bold text-white ${!isPro ? 'blur-sm' : ''}`}>
-                {stats.conversionRate?.toFixed(1) || '0.0'}%
+                {(stats.conversionRate * 100).toFixed(1)}%
               </p>
             </div>
             {!isPro && (
