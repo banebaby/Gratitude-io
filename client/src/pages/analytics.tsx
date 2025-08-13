@@ -51,7 +51,7 @@ export default function Analytics() {
 
   // Use earnings data from main analytics endpoint instead of separate call
   const earningsData = useMemo(() => {
-    if (!analyticsData?.earningsData) return [];
+    if (!analyticsData || typeof analyticsData !== 'object' || !('earningsData' in analyticsData) || !Array.isArray((analyticsData as any).earningsData)) return [];
     
     // Filter earnings data based on selected timeframe
     const now = new Date();
@@ -59,9 +59,9 @@ export default function Analytics() {
     const cutoffDate = new Date(now);
     cutoffDate.setDate(cutoffDate.getDate() - daysToShow);
     
-    return analyticsData.earningsData
-      .filter(item => new Date(item.date) >= cutoffDate)
-      .map(item => ({
+    return ((analyticsData as any).earningsData as any[])
+      .filter((item: any) => new Date(item.date) >= cutoffDate)
+      .map((item: any) => ({
         date: item.date,
         amount: item.earnings || 0,
         tips: item.tips || 0,
