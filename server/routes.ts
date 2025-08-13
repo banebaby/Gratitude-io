@@ -1110,7 +1110,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!tip.createdAt) return;
         const tipDate = new Date(tip.createdAt);
         const amount = parseFloat(tip.amount.toString());
-        const isVerifiedAndApproved = tip.verificationStatus === 'verified' && tip.approvedAt;
+        const isVerifiedAndApproved = tip.verificationStatus === 'approved' && tip.approvedAt;
         
         if (tip.createdAt && tipDate >= todayStart) {
           todayTips += amount;
@@ -1191,7 +1191,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         profileTips.forEach(tip => {
           // CRITICAL: Only count verified and approved tips in analytics
-          if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return; // Skip unverified or unapproved tips
           }
           
@@ -1271,7 +1271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const profileTips = await storage.getProfileTips(profile.id);
           const dayFilteredTips = profileTips.filter(tip => 
             tip.createdAt && tip.createdAt.toISOString().split('T')[0] === dateStr &&
-            tip.verificationStatus === 'verified' && tip.status === 'approved' // Only verified+approved tips
+            tip.verificationStatus === 'approved' && tip.status === 'approved' // Only verified+approved tips
           );
           dayEarnings += dayFilteredTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
           dayTipsCount += dayFilteredTips.length;
@@ -1417,7 +1417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         profileTips.forEach(tip => {
           // CRITICAL: Only count verified AND approved tips in heatmap
-          if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return;
           }
           

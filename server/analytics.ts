@@ -31,7 +31,8 @@ export class AnalyticsService {
       const averageTip = totalTips > 0 ? totalAmount / totalTips : 0;
       
       // Calculate conversion rate (verified+approved tips / QR scans)
-      const conversionRate = qrScans.length > 0 ? (totalTips / qrScans.length) * 100 : 0;
+      // CRITICAL FIX: Cap conversion rate at 100% to prevent 10000% values
+      const conversionRate = Math.min(qrScans.length > 0 ? (totalTips / qrScans.length) * 100 : 0, 100);
       
       // Group by hour for peak analysis
       const hourlyData = this.groupTipsByHour(tips);

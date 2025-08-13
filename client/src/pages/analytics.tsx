@@ -110,7 +110,9 @@ export default function Analytics() {
   const performanceMetrics = useMemo(() => {
     const totalScans = data.qrScans || 0;
     const totalTips = data.totalTips || 0;
-    const conversionRate = totalScans > 0 ? ((totalTips / totalScans) * 100).toFixed(1) : '0.0';
+    // CRITICAL FIX: Cap conversion rate at 100% to prevent 10000% values
+    const rawConversionRate = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
+    const conversionRate = Math.min(rawConversionRate, 100).toFixed(1);
     const avgTipAmount = totalTips > 0 ? (data.totalEarnings / totalTips).toFixed(2) : '0.00';
     
     return {

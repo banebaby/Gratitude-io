@@ -102,10 +102,11 @@ export default function TipManagement() {
         description: "The tip has been approved and added to your earnings.",
       });
       
-      // Refresh data
+      // Refresh data and force analytics update
       refetchTips();
-      refetchStats();
+      refetchStats(); 
       queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.refetchQueries({ queryKey: ['/api/analytics'] });
       queryClient.invalidateQueries({ queryKey: ['/api/tips/recent'] });
     },
     onError: (error: any) => {
@@ -149,10 +150,11 @@ export default function TipManagement() {
         variant: "destructive",
       });
       
-      // Refresh data
+      // Refresh data and force analytics update
       refetchTips();
       refetchStats();
       queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.refetchQueries({ queryKey: ['/api/analytics'] });
       queryClient.invalidateQueries({ queryKey: ['/api/tips/recent'] });
     },
     onError: (error: any) => {

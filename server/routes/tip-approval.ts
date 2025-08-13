@@ -49,7 +49,7 @@ export function registerTipApprovalRoutes(app: Express) {
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       
-      const approvedTips = tips.filter(t => t.verificationStatus === 'approved');
+      const approvedTips = tips.filter(t => t.verificationStatus === 'approved' && t.status === 'approved');
       const monthlyTips = approvedTips.filter(t => {
         const tipDate = t.createdAt ? new Date(t.createdAt) : null;
         return tipDate && tipDate >= startOfMonth;
@@ -113,6 +113,12 @@ export function registerTipApprovalRoutes(app: Express) {
         undefined, // no dispute reason
         'manual_approval'
       );
+
+      // Update tip status to approved and set approved timestamp
+      await storage.updateTip(tipId, {
+        status: 'approved',
+        approvedAt: new Date(),
+      });
 
       res.json({ success: true, message: 'Tip approved successfully' });
     } catch (error) {

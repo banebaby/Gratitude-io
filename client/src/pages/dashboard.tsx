@@ -24,13 +24,13 @@ export default function Dashboard() {
     retry: false,
   });
 
-  // Fetch analytics with proper refresh intervals for live updates
+  // Fetch analytics - use shared cache with analytics page
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
     queryKey: ['/api/analytics'],
     enabled: !!authUser,
     retry: false,
-    refetchInterval: 5000, // Refresh every 5 seconds for live dashboard
-    staleTime: 2000, // Consider data stale after 2 seconds
+    staleTime: 30000, // Match analytics page cache
+    refetchOnWindowFocus: false, // Prevent excessive requests
   });
 
   // Safe stats with proper fallbacks

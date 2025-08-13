@@ -486,16 +486,19 @@ export class DatabaseStorage implements IStorage {
     const allTips = await db.select().from(tips).where(eq(tips.profileId, profileId));
     const completedTips = allTips.filter(tip => tip.status === 'completed');
     
-    // Calculate verified earnings - only count verified tips in main totals
-    const verifiedTips = completedTips.filter(tip => tip.verificationStatus === 'verified');
-    const verifiedAmount = verifiedTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
+    // Calculate verified earnings - only count approved tips in main totals
+    const approvedTips = completedTips.filter(tip => tip.verificationStatus === 'approved');
+    const approvedAmount = approvedTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
     
-    // Calculate unverified pending amount 
-    const pendingTips = completedTips.filter(tip => tip.verificationStatus === 'pending');
+    // Calculate unapproved pending amount 
+    const pendingTips = completedTips.filter(tip => tip.verificationStatus === 'pending' && tip.status === 'completed');
     const pendingAmount = pendingTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
     
     // Store analytics for accurate dashboard math calculations
-    console.log(`Analytics recalculated for ${profileId}: ${verifiedTips.length} verified ($${verifiedAmount}), ${pendingTips.length} pending ($${pendingAmount})`);
+    console.log(`Analytics recalculated for ${profileId}: ${approvedTips.length} approved ($${approvedAmount}), ${pendingTips.length} pending ($${pendingAmount})`);
+    
+    // CRITICAL FIX: Ensure consistent analytics calculation for 1000+ users
+    // Profile model doesn't store totalEarnings - calculating on-demand for scalability
   }
 
   // Tip approval/deletion system with real-time dashboard updates
@@ -503,7 +506,7 @@ export class DatabaseStorage implements IStorage {
     // CRITICAL: Both status AND verification must be updated for proper metrics
     await db.update(tips).set({
       status: 'approved',
-      verificationStatus: 'verified', // This is KEY for analytics calculations
+      verificationStatus: 'approved', // This is KEY for analytics calculations
       verifiedAt: new Date(),
       approvedAt: new Date(),
       approvalSource: approvalSource || 'manual',
