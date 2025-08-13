@@ -63,12 +63,13 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-here';
 const blacklistedTokens = new Set<string>();
 
 // Initialize Stripe
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
-}
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2025-07-30.basil",
-});
+}) : null;
+
+if (!stripe) {
+  console.warn('Warning: STRIPE_SECRET_KEY not found. Payment functionality will be disabled.');
+}
 
 
 
@@ -1408,6 +1409,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create payment intent for one-time payments
   app.post("/api/create-payment-intent", async (req, res) => {
     try {
+      if (!stripe) {
+        return res.status(503).json({ message: "Payment processing unavailable" });
+      }
       const { amount } = req.body;
       const paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(amount * 100), // Convert to cents
@@ -1426,6 +1430,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       if (!req.user) {
         return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!stripe) {
+        return res.status(503).json({ error: 'Payment processing unavailable' });
       }
 
       console.log('Creating subscription for user:', req.user.email);
@@ -1589,7 +1597,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return;
         }
 
-        const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId) as Stripe.Subscription;
+        const subscription = stripe ? await stripe.subscriptions.retrieve(user.stripeSubscriptionId) as Stripe.Subscription : null;
+        
+        if (!subscription) {
+          return res.json(defaultResponse);
+        }
         
         // Calculate trial information
         const now = new Date();
