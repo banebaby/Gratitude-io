@@ -23,15 +23,15 @@ export class AnalyticsService {
   async getTipAnalytics(profileId: string, days: number = 30): Promise<AnalyticsData> {
     try {
       const allTips = await storage.getTipsByProfile(profileId);
-      const tips = allTips.filter(tip => tip.verificationStatus === 'verified');
-      const qrScans = 0; // QR scans to be implemented
+      const tips = allTips.filter(tip => tip.verificationStatus === 'verified' && tip.status === 'approved');
+      const qrScans = await storage.getQrScansByProfile(profileId);
       
       const totalTips = tips.length;
       const totalAmount = tips.reduce((sum, tip) => sum + Number(tip.amount), 0);
       const averageTip = totalTips > 0 ? totalAmount / totalTips : 0;
       
-      // Calculate conversion rate (tips / QR scans)
-      const conversionRate = qrScans > 0 ? (totalTips / qrScans) * 100 : 0;
+      // Calculate conversion rate (verified+approved tips / QR scans)
+      const conversionRate = qrScans.length > 0 ? (totalTips / qrScans.length) * 100 : 0;
       
       // Group by hour for peak analysis
       const hourlyData = this.groupTipsByHour(tips);
@@ -49,7 +49,7 @@ export class AnalyticsService {
         peakHours,
         dailyTrends,
         conversionRate,
-        qrScans
+        qrScans: qrScans.length
       };
     } catch (error) {
       console.error('Analytics calculation error:', error);

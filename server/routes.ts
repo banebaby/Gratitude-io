@@ -1171,12 +1171,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalScans += profileScans.length;
         
         profileTips.forEach(tip => {
-          // CRITICAL: Only count approved tips in analytics
-          if (tip.verificationStatus !== 'approved') {
-            return; // Skip unapproved tips
+          // CRITICAL: Only count verified and approved tips in analytics
+          if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+            return; // Skip unverified or unapproved tips
           }
           
-          totalTips += 1; // Count only approved tips
+          totalTips += 1; // Count only verified and approved tips
           const amount = parseFloat(tip.amount);
           totalEarnings += amount;
           
@@ -1207,7 +1207,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const avgTip = totalTips > 0 ? totalEarnings / totalTips : 0;
-      const conversionRate = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
+      
+      // Calculate comprehensive conversion metrics
+      // 1. QR Scan to Tip Conversion (primary metric for businesses)
+      const qrToTipConversion = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
+      
+      // 2. Get total tip submissions (all tips regardless of status for approval rate)
+      let totalSubmittedTips = 0;
+      for (const profile of profiles) {
+        const allProfileTips = await storage.getProfileTips(profile.id);
+        totalSubmittedTips += allProfileTips.length;
+      }
+      
+      // 3. Tip Approval Rate (submitted tips that get approved)
+      const tipApprovalRate = totalSubmittedTips > 0 ? (totalTips / totalSubmittedTips) * 100 : 0;
+      
+      // Use QR-to-tip conversion as primary metric since it's more meaningful for business
+      const conversionRate = qrToTipConversion;
       
       // Calculate real peak hour from hourly data
       const peakHour = hourlyData.reduce((peak, current) => 
@@ -1249,6 +1265,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalTips,
         avgTip: parseFloat((typeof avgTip === 'number' && isFinite(avgTip) ? avgTip : 0).toFixed(2)),
         conversionRate: parseFloat((typeof conversionRate === 'number' && isFinite(conversionRate) ? conversionRate : 0).toFixed(1)),
+        qrScans: totalScans,
+        tipApprovalRate: parseFloat((typeof tipApprovalRate === 'number' && isFinite(tipApprovalRate) ? tipApprovalRate : 0).toFixed(1)),
+        totalSubmittedTips,
         topHour,
         topDay,
         weeklyGrowth: 18.2, // Mock for now
@@ -1259,8 +1278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { method: 'Stripe', value: methodData.stripe, percentage: totalEarnings > 0 ? parseFloat((methodData.stripe / totalEarnings * 100).toFixed(1)) : 0 },
           { method: 'Zelle', value: methodData.zelle, percentage: totalEarnings > 0 ? parseFloat((methodData.zelle / totalEarnings * 100).toFixed(1)) : 0 }
         ],
-        hourlyData: hourlyData.filter(h => h.tips > 0 || h.earnings > 0),
-        qrScans: totalScans
+        hourlyData: hourlyData.filter(h => h.tips > 0 || h.earnings > 0)
       });
     } catch (error) {
       console.error('Error fetching analytics:', error);

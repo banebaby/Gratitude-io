@@ -151,7 +151,7 @@ export default function Dashboard() {
             <div className="space-y-1">
               <p className="text-sm font-medium text-purple-100">Conversion</p>
               <p className={`text-2xl font-bold text-white ${!isPro ? 'blur-sm' : ''}`}>
-                {(stats.conversionRate * 100).toFixed(1)}%
+                {stats.conversionRate.toFixed(1)}%
               </p>
             </div>
             {!isPro && (
