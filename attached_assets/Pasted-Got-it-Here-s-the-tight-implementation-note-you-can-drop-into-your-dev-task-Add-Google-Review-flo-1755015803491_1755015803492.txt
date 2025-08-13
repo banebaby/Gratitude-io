@@ -1,0 +1,76 @@
+Got it. Here’s the tight implementation note you can drop into your dev task.
+
+Add Google‑Review flow (Canopy by Hilton Dallas Uptown)
+
+Review URL (Place ID):
+https://search.google.com/local/writereview?placeid=ChIJlSDF-tSeToYRvFcS7b9LQQw
+
+What we can / can’t do
+	•	✅ Open Google’s official Write a review page via link above.
+	•	❌ Cannot embed that form in an <iframe> (Google blocks framing) or auto‑fill/auto‑submit anything. User must complete the review on Google’s page.
+
+UX sequence (after a tip succeeds)
+	1.	Show a “Thanks!” modal → CTA: “Leave a Google review (15–30s)”.
+	2.	On button click (user gesture), open the review URL in a new tab.
+	3.	Keep our modal up with a subtle “Done?” button in case they come back—don’t block.
+	4.	If popup is blocked, show a fallback link + optional QR code of the same URL.
+
+Performance niceties (to reduce “lazy load” feel)
+
+Add preconnects globally:
+
+<link rel="preconnect" href="https://search.google.com">
+<link rel="preconnect" href="https://www.google.com">
+
+Show a quick “Launching Google Reviews…” spinner for ~300–500ms before opening.
+
+Minimal code (vanilla)
+
+<!-- Button in your success modal -->
+<a id="googleReviewBtn"
+   href="https://search.google.com/local/writereview?placeid=ChIJlSDF-tSeToYRvFcS7b9LQQw"
+   target="_blank" rel="noopener">Leave a Google Review</a>
+
+<script>
+  // optional: ensure open happens on user gesture and handle blockers
+  const url = "https://search.google.com/local/writereview?placeid=ChIJlSDF-tSeToYRvFcS7b9LQQw";
+  document.getElementById('googleReviewBtn').addEventListener('click', (e) => {
+    e.preventDefault();
+    // brief UX spinner
+    document.body.classList.add('launching-review');
+    const w = window.open(url, '_blank', 'noopener');
+    if (!w) {
+      // popup blocked: show fallback UI (direct link + QR)
+      document.querySelector('#popupBlockedNotice').classList.remove('hidden');
+    }
+  });
+</script>
+
+React snippet
+
+const REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJlSDF-tSeToYRvFcS7b9LQQw";
+
+function ReviewCta() {
+  const onClick = () => {
+    const w = window.open(REVIEW_URL, "_blank", "noopener");
+    if (!w) alert("Popup was blocked. Tap the link below to open the review page.");
+  };
+
+  return (
+    <button onClick={onClick} className="btn btn-primary">
+      Leave a Google Review
+    </button>
+  );
+}
+
+Replace existing review logic
+	•	Remove any internal “review form” step for Google.
+	•	Use a single source of truth (env/config) for the Place‑ID URL:
+	•	REVIEW_GOOGLE_URL= https://search.google.com/local/writereview?placeid=ChIJlSDF-tSeToYRvFcS7b9LQQw
+	•	All “Review” CTAs point to this constant.
+
+Optional: QR code fallback (kiosks / blockers)
+
+Store the same URL in a QR code users can scan if a popup is blocked.
+
+That’s it—button → Google loads (they “lazy load” the editor on their page), user writes the review, we stay compliant and the handoff feels seamless. Want me to generate a PNG QR code asset for this link?

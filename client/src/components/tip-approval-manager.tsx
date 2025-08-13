@@ -1,0 +1,377 @@
+import React, { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { CheckCircle, Trash2, Clock, DollarSign, TrendingUp, Target, Zap, CreditCard, Crown, Lock, BarChart3, Sparkles } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { AnimatedCounter, AnimatedCurrency } from "@/components/animated-counter";
+
+interface ApprovalStats {
+  totalPendingReview: number;
+  processedTips: number;
+  rejectedTips: number;
+  processingEfficiency: number;
+  monthlyRevenue: number;
+  avgTipValue: number;
+  paymentMethodBreakdown: { method: string; count: number; amount: number }[];
+  totalPendingApproval: number;
+  approvedTips: number;
+  deletedTips: number;
+  approvalRate: number;
+  totalVerifiedAmount: number;
+  totalPendingAmount: number;
+}
+
+interface Tip {
+  id: string;
+  amount: string;
+  paymentMethod: string;
+  customerName: string | null;
+  note: string;
+  status: string;
+  verificationStatus: string;
+  createdAt: string;
+  approvedAt?: string;
+  deletedAt?: string;
+  reviewText?: string;
+  rating?: number;
+}
+
+interface TipApprovalManagerProps {
+  profileHandle: string;
+}
+
+export default function TipApprovalManager({ profileHandle }: TipApprovalManagerProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedTip, setSelectedTip] = useState<Tip | null>(null);
+
+  // Fetch all tips for unified management (approval + verification) with live updates
+  const { data: tips = [], isLoading: tipsLoading } = useQuery<Tip[]>({
+    queryKey: ['/api/tips/approval', profileHandle],
+    enabled: !!profileHandle,
+    refetchInterval: 3000, // Live updates every 3 seconds
+  });
+
+  const { data: stats, isLoading: statsLoading } = useQuery<ApprovalStats>({
+    queryKey: ['/api/tips/approval/stats', profileHandle],
+    enabled: !!profileHandle,
+    refetchInterval: 3000, // Live updates every 3 seconds
+  });
+
+  // Unified tip action mutation - combines approval and verification
+  const processTipMutation = useMutation({
+    mutationFn: async ({ tipId, action, verificationStatus, notes }: { 
+      tipId: string; 
+      action: 'approve' | 'delete' | 'verify'; 
+      verificationStatus?: string;
+      notes?: string;
+    }) => {
+      if (action === 'verify') {
+        const response = await apiRequest('POST', `/api/tips/verify/${tipId}`, {
+          verificationStatus,
+          notes
+        });
+        return response.json();
+      } else if (action === 'approve') {
+        const response = await apiRequest('POST', `/api/tips/${tipId}/approve`, {
+          verificationNotes: 'Approved by user'
+        });
+        return response.json();
+      } else {
+        const response = await apiRequest('POST', `/api/tips/${tipId}/reject`, {
+          rejectionReason: 'Rejected by user'
+        });
+        return response.json();
+      }
+    },
+    onSuccess: (data, variables) => {
+      const actionMessages = {
+        approve: "Tip approved and added to earnings",
+        delete: "Tip rejected and removed from earnings", 
+        verify: "Tip verification updated"
+      };
+      
+      toast({
+        title: `${variables.action === 'delete' ? 'Tip Deleted' : 'Tip Updated'}`,
+        description: actionMessages[variables.action],
+        variant: variables.action === 'delete' ? 'destructive' : 'default',
+      });
+      
+      // Invalidate all related queries for real-time sync
+      queryClient.invalidateQueries({ queryKey: ['/api/tips/approval'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/tips/approval/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.refetchQueries({ queryKey: ['/api/tips/approval/stats', profileHandle] });
+      setSelectedTip(null);
+    },
+    onError: (error) => {
+      toast({
+        title: "Action Failed",
+        description: "Failed to process tip. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleApprove = (tipId: string) => {
+    processTipMutation.mutate({ tipId, action: 'approve' });
+  };
+
+  const handleReject = (tipId: string) => {
+    processTipMutation.mutate({ tipId, action: 'delete' });
+  };
+
+  const handleVerify = (tipId: string, status: string, notes?: string) => {
+    processTipMutation.mutate({ tipId, action: 'verify', verificationStatus: status, notes });
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'approved': return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300';
+      case 'deleted': return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300';
+      case 'pending': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300';
+      case 'initiated': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300';
+      default: return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300';
+    }
+  };
+
+  if (tipsLoading || statsLoading) {
+    return (
+      <div className="p-8 text-center">
+        <div className="relative">
+          <div className="w-8 h-8 border-4 border-cyan-400/30 rounded-full mx-auto" />
+
+        </div>
+        <p className="text-slate-600 dark:text-slate-400 mt-2 font-medium">Loading approval data...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 sm:space-y-8 px-2 sm:px-0">
+      {/* Enhanced Stats Grid - More responsive */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        {/* Basic Metrics */}
+        <Card className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 border-orange-200 dark:border-orange-800 shadow-lg">
+          <CardContent className="p-3 sm:p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">Pending Review</p>
+                <AnimatedCounter
+                  value={stats?.totalPendingReview || 0}
+                  className="text-xl sm:text-3xl font-bold text-orange-900 dark:text-orange-100"
+                />
+              </div>
+              <Clock className="h-6 w-6 sm:h-8 sm:w-8 text-orange-500" />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-orange-500/5 to-transparent" />
+          </CardContent>
+        </Card>
+
+        <Card className="relative overflow-hidden bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border-green-200 dark:border-green-800 shadow-lg">
+          <CardContent className="p-3 sm:p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-green-700 dark:text-green-300">Tips Processed</p>
+                <AnimatedCounter
+                  value={stats?.processedTips || 0}
+                  className="text-xl sm:text-3xl font-bold text-green-900 dark:text-green-100"
+                />
+              </div>
+              <CheckCircle className="h-6 w-6 sm:h-8 sm:w-8 text-green-500" />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-green-500/5 to-transparent" />
+          </CardContent>
+        </Card>
+
+        {/* Monthly Revenue Analytics */}
+        <Card className="relative overflow-hidden shadow-lg bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-cyan-900/20 dark:to-blue-900/20 border-cyan-200 dark:border-cyan-800">
+          <CardContent className="p-3 sm:p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-300">Monthly Revenue</p>
+                <AnimatedCurrency
+                  amount={stats?.monthlyRevenue || 0}
+                  className="text-xl sm:text-3xl font-bold text-cyan-900 dark:text-cyan-100"
+                />
+              </div>
+              <DollarSign className="h-6 w-6 sm:h-8 sm:w-8 text-cyan-500" />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/5 to-transparent" />
+          </CardContent>
+        </Card>
+
+        <Card className="relative overflow-hidden shadow-lg bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border-purple-200 dark:border-purple-800">
+          <CardContent className="p-3 sm:p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-purple-700 dark:text-purple-300">Efficiency Rate</p>
+                <AnimatedCounter
+                  value={stats?.processingEfficiency || 100}
+                  suffix="%"
+                  decimals={1}
+                  className="text-xl sm:text-3xl font-bold text-purple-900 dark:text-purple-100"
+                />
+              </div>
+              <Target className="h-6 w-6 sm:h-8 sm:w-8 text-purple-500" />
+            </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 to-transparent" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Payment Method Analytics Section */}
+      {stats?.paymentMethodBreakdown && stats.paymentMethodBreakdown.length > 0 && (
+        <Card className="border-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-lg">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-cyan-500" />
+              <CardTitle className="text-cyan-700 dark:text-cyan-300">Payment Method Analytics</CardTitle>
+            </div>
+            <CardDescription>Detailed breakdown of payment methods used by your customers</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {stats.paymentMethodBreakdown.map((method) => (
+                <Card key={method.method} className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-900/50 border-slate-200 dark:border-slate-700">
+                  <CardContent className="p-3 sm:p-4 text-center">
+                    <div className="flex items-center justify-center mb-2">
+                      <CreditCard className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                    </div>
+                    <h4 className="text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-200 mb-1 capitalize">{method.method}</h4>
+                    <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+                      <AnimatedCounter value={method.count} />
+                    </p>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                      <AnimatedCurrency amount={method.amount} />
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tips List */}
+      <Card className="border-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-lg">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-slate-800 dark:text-slate-200">Tip Management</CardTitle>
+              <CardDescription>Review, approve, and manage incoming tips</CardDescription>
+            </div>
+            <Badge className="bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+              {tips.length} total tips
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {tips.length === 0 ? (
+            <div className="text-center py-8">
+              <div className="w-16 h-16 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4">
+                <DollarSign className="w-8 h-8 text-slate-400" />
+              </div>
+              <p className="text-slate-600 dark:text-slate-400 font-medium">No tips to review</p>
+              <p className="text-sm text-slate-500 dark:text-slate-500 mt-1">Tips will appear here when customers leave them</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {tips.map((tip) => (
+                <div 
+                  key={tip.id} 
+                  className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 border border-slate-200 dark:border-slate-700"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-12 h-12 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span className="text-white font-bold text-sm">${tip.amount}</span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {tip.customerName || 'Anonymous Customer'}
+                        </p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm text-slate-600 dark:text-slate-400 capitalize">{tip.paymentMethod}</p>
+                          <Badge className={getStatusColor(tip.verificationStatus)}>
+                            {tip.verificationStatus === 'pending' ? 'Awaiting Approval' : tip.verificationStatus === 'approved' ? 'Approved' : tip.verificationStatus}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-500 text-right whitespace-nowrap flex-shrink-0">
+                      {new Date(tip.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true
+                      })}
+                    </div>
+                  </div>
+                  
+                  {tip.note && (
+                    <div className="mb-3 p-3 bg-white dark:bg-slate-900/50 rounded border border-slate-200 dark:border-slate-600">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 italic">"{tip.note}"</p>
+                    </div>
+                  )}
+
+                  {/* Action buttons - always visible and properly sized for mobile */}
+                  {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                    <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                      <Button
+                        size="sm"
+                        onClick={() => handleApprove(tip.id)}
+                        disabled={processTipMutation.isPending}
+                        className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        Approve
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={processTipMutation.isPending}
+                            className="flex-1 py-2.5"
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Deny
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Reject Tip?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will reject the ${tip.amount} tip from {tip.customerName || 'Anonymous Customer'}. The tip will be marked as rejected and won't count towards earnings.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleReject(tip.id)}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              Reject Tip
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,666 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap');
+@import './styles/transitions.css';
+@import './styles/smooth-transitions.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Subtle ring animations for ad section */
+@keyframes rotate-clockwise {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rotate-counterclockwise {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.ring-outer {
+  animation: rotate-clockwise 40s linear infinite;
+}
+
+.ring-inner {
+  animation: rotate-counterclockwise 30s linear infinite;
+}
+
+/* Enhanced Responsive Design System */
+@layer base {
+  /* Mobile First Breakpoints: sm:640px md:768px lg:1024px xl:1280px 2xl:1536px */
+  
+  /* Mobile Optimizations */
+  @media (max-width: 640px) {
+    .container {
+      @apply px-3;
+    }
+    
+    .text-responsive {
+      @apply text-sm;
+    }
+    
+    .card-responsive {
+      @apply p-3 rounded-lg;
+    }
+    
+    .gap-responsive {
+      @apply gap-2;
+    }
+  }
+  
+  /* Tablet Optimizations */
+  @media (min-width: 641px) and (max-width: 1024px) {
+    .container {
+      @apply px-4;
+    }
+    
+    .text-responsive {
+      @apply text-base;
+    }
+    
+    .card-responsive {
+      @apply p-4 rounded-xl;
+    }
+    
+    .gap-responsive {
+      @apply gap-3;
+    }
+  }
+  
+  /* Desktop Optimizations - Smaller, more mobile-like */
+  @media (min-width: 1025px) {
+    .container {
+      @apply px-4;
+    }
+    
+    .text-responsive {
+      @apply text-base;
+    }
+    
+    .card-responsive {
+      @apply p-4 rounded-xl;
+    }
+    
+    .gap-responsive {
+      @apply gap-3;
+    }
+  }
+}
+
+/* Gratitude.io - Elegant Dark Design System */
+
+/* Registered Custom Properties for smooth animations and type safety */
+@property --brand-hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 280;
+}
+
+@property --elev {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 2;
+}
+
+@property --glass-blur {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 16px;
+}
+
+@property --glow-intensity {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
+:root {
+  /* Gratitude.io Sophisticated Dark Palette */
+  --brand-hue: 190;
+  --brand: hsl(190, 75%, 50%); /* Signature teal */
+  --brand-light: hsl(190, 80%, 60%); /* Light teal */
+  --brand-dark: hsl(190, 70%, 40%); /* Deep teal */
+  --appreciation: hsl(190, 75%, 50%); /* Appreciation color */
+  
+  /* Elegant Background System */
+  --bg-base: hsl(220, 15%, 8%);
+  --bg-surface: hsl(220, 12%, 11%);
+  --bg-elevated: hsl(220, 10%, 14%);
+  --bg-subtle: hsl(220, 8%, 18%);
+  
+  /* Refined Glass System */
+  --glass: hsla(220, 15%, 15%, 0.7);
+  --glass-border: hsla(220, 30%, 25%, 0.3);
+  --glass-hover: hsla(220, 15%, 20%, 0.8);
+  
+  /* Sophisticated Typography */
+  --text-primary: hsl(220, 15%, 92%);
+  --text-secondary: hsl(220, 12%, 75%);
+  --text-muted: hsl(220, 10%, 58%);
+  --text-subtle: hsl(220, 8%, 45%);
+  
+  /* Curated Accent Palette for Gratitude.io */
+  --emerald: hsl(160, 60%, 55%); /* Grateful green */
+  --sapphire: hsl(215, 65%, 60%); /* Professional blue */
+  --amethyst: hsl(270, 55%, 65%); /* Elegant purple */
+  --amber: hsl(45, 85%, 60%); /* Warm appreciation */
+  --gratitude-gradient: linear-gradient(135deg, hsl(190, 75%, 50%), hsl(215, 65%, 60%));
+  
+  /* Semantic Colors */
+  --success: hsl(160, 60%, 50%);
+  --warning: hsl(45, 85%, 55%);
+  --error: hsl(0, 70%, 60%);
+  --info: hsl(215, 65%, 60%);
+  
+  /* Tailwind Design Tokens */
+  --background: hsl(220, 15%, 8%);
+  --foreground: hsl(220, 15%, 92%);
+  --card: hsl(220, 12%, 11%);
+  --card-foreground: hsl(220, 15%, 92%);
+  --popover: hsl(220, 12%, 11%);
+  --popover-foreground: hsl(220, 15%, 92%);
+  --primary: hsl(190, 65%, 55%);
+  --primary-foreground: hsl(220, 15%, 8%);
+  --secondary: hsl(220, 10%, 14%);
+  --secondary-foreground: hsl(220, 15%, 92%);
+  --muted: hsl(220, 8%, 18%);
+  --muted-foreground: hsl(220, 10%, 58%);
+  --accent: hsl(220, 10%, 14%);
+  --accent-foreground: hsl(190, 65%, 55%);
+  --destructive: hsl(0, 70%, 60%);
+  --destructive-foreground: hsl(220, 15%, 92%);
+  --border: hsl(220, 12%, 20%);
+  --input: hsl(220, 12%, 11%);
+  --ring: hsl(190, 65%, 55%);
+  
+  --radius: 12px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
+/* P3 Wide Gamut Support */
+@media (color-gamut: p3) {
+  :root {
+    --brand: color(display-p3 0.58 0.30 0.98);
+    --green: color(display-p3 0.40 0.85 0.50);
+    --blue: color(display-p3 0.30 0.60 0.95);
+  }
+}
+
+/* Prefers Contrast Support */
+@media (prefers-contrast: high) {
+  :root {
+    --glass-blur: 8px;
+    --text-primary: white;
+    --glass-border: oklch(40% 0.01 250);
+  }
+}
+
+.dark {
+  --background: hsl(220, 15%, 8%);
+  --foreground: hsl(220, 15%, 92%);
+  --card: hsl(220, 12%, 11%);
+  --card-foreground: hsl(220, 15%, 92%);
+  --popover: hsl(220, 12%, 11%);
+  --popover-foreground: hsl(220, 15%, 92%);
+  --primary: hsl(190, 65%, 55%);
+  --primary-foreground: hsl(220, 15%, 8%);
+  --secondary: hsl(220, 10%, 14%);
+  --secondary-foreground: hsl(220, 15%, 92%);
+  --muted: hsl(220, 8%, 18%);
+  --muted-foreground: hsl(220, 10%, 58%);
+  --accent: hsl(220, 10%, 14%);
+  --accent-foreground: hsl(190, 65%, 55%);
+  --destructive: hsl(0, 70%, 60%);
+  --destructive-foreground: hsl(220, 15%, 92%);
+  --border: hsl(220, 12%, 20%);
+  --input: hsl(220, 12%, 11%);
+  --ring: hsl(190, 65%, 55%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    min-height: 100dvh; /* Dynamic viewport height */
+  }
+
+  /* Gratitude.io Elegant Background */
+  .app-background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(150vh 120vh at 20% 10%, hsla(190, 40%, 20%, 0.3), transparent),
+      radial-gradient(120vh 160vh at 80% 70%, hsla(215, 45%, 25%, 0.4), transparent),
+      radial-gradient(100vh 100vh at 50% 50%, hsla(270, 30%, 15%, 0.2), transparent),
+      var(--bg-base);
+  }
+
+  /* Animated Noise Texture */
+  .app-background::before {
+    content: "";
+    position: absolute;
+    inset: -50vmax;
+    background-image: 
+      repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(255,255,255,0.03) 15deg, transparent 30deg),
+      repeating-linear-gradient(0deg, transparent, rgba(255,255,255,0.01) 1px, transparent 2px);
+    opacity: 0.5;
+    animation: grain 1.5s steps(2) infinite;
+    mix-blend-mode: overlay;
+  }
+
+  @keyframes grain {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-1%, -1%); }
+    20% { transform: translate(1%, 2%); }
+    30% { transform: translate(-2%, 1%); }
+    40% { transform: translate(2%, -2%); }
+    50% { transform: translate(-1%, 2%); }
+    60% { transform: translate(1%, -1%); }
+    70% { transform: translate(-2%, -2%); }
+    80% { transform: translate(2%, 1%); }
+    90% { transform: translate(-1%, -2%); }
+  }
+
+  /* Gratitude.io Typography - Elegant & Refined */
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--text-primary), var(--brand-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  h3 {
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: var(--text-secondary);
+  }
+
+  /* Refined body text */
+  p {
+    font-weight: 300;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+
+  /* Elegant button text */
+  button {
+    font-weight: 400;
+    letter-spacing: 0.01em;
+  }
+}
+
+@layer components {
+  /* Neo-Glass Card Component */
+  .neo-card {
+    --card-bg: color-mix(in oklch, var(--glass), white 6%);
+    background: var(--card-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    box-shadow:
+      0 20px 40px rgba(0,0,0,0.25),
+      inset 0 1px 0 rgba(255,255,255,0.06),
+      0 0 80px color-mix(in oklch, var(--brand), transparent var(--glow-intensity));
+    border-radius: 20px;
+    transform: translateZ(0);
+    will-change: transform;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .neo-card:hover {
+    --glow-intensity: 30%;
+    transform: translateY(-2px) translateZ(0);
+    box-shadow:
+      0 25px 50px rgba(0,0,0,0.3),
+      inset 0 1px 0 rgba(255,255,255,0.1),
+      0 0 120px color-mix(in oklch, var(--brand), transparent 30%);
+  }
+
+  /* Entry Animations with @starting-style */
+  @starting-style {
+    .neo-card {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+  }
+
+  .neo-card {
+    animation: neo-enter 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  @keyframes neo-enter {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Neo Button Styles */
+  .neo-btn {
+    --btn-bg: color-mix(in oklch, var(--brand), transparent 80%);
+    background: var(--btn-bg);
+    border: 1px solid color-mix(in oklch, var(--brand), white 20%);
+    color: var(--text-primary);
+    padding: 0.75rem 1.5rem;
+    border-radius: 12px;
+    font-weight: 500;
+    backdrop-filter: blur(8px);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .neo-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+
+  .neo-btn:hover::before {
+    transform: translateX(100%);
+  }
+
+  .neo-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px color-mix(in oklch, var(--brand), transparent 50%);
+  }
+
+  /* Legacy glass-card support */
+  .glass-card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  
+  /* Legacy gradient-button support */
+  .gradient-button {
+    background: linear-gradient(45deg, var(--accent-start), var(--accent-end));
+    background-size: 200% 200%;
+    animation: gradient-x 3s ease infinite;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .gradient-button::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+    background: linear-gradient(45deg, var(--accent-start), var(--accent-end), var(--accent-start));
+    border-radius: inherit;
+    z-index: -1;
+    filter: blur(10px);
+    opacity: 0.7;
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+  
+  .payment-icon {
+    width: 24px;
+    height: 24px;
+  }
+  
+  .modal-backdrop {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  
+  /* Focus styles for accessibility */
+  .focus-visible {
+    outline: 2px solid var(--accent-end);
+    outline-offset: 2px;
+  }
+  
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  /* Custom scrollbar styles */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--glass-border) transparent;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--glass-border);
+    border-radius: 4px;
+  }
+  
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--glass);
+  }
+
+  /* Scroll-Driven Animations */
+  @supports (animation-timeline: scroll()) {
+    .scroll-reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 40%;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+  }
+
+  /* Content Visibility for Performance */
+  .lazy-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 500px;
+  }
+
+  /* Reduce Motion Support */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* ULTIMATE white text fix - override everything */
+  .tip-amount-main,
+  .tip-amount-main *,
+  .tip-amount-label,
+  .tip-amount-label *,
+  [data-tip-amount="true"],
+  [data-tip-amount="true"] *,
+  div[data-tip-amount="true"],
+  div[data-tip-amount="true"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    background-color: transparent !important;
+    text-shadow: 0 0 3px rgba(255,255,255,1) !important;
+    z-index: 1000 !important;
+    position: relative !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    display: block !important;
+  }
+
+  /* Specific styling for tip amounts */
+  .tip-amount-main {
+    font-size: 2rem !important;
+    font-weight: 900 !important;
+    line-height: 1.2 !important;
+    margin-bottom: 0.25rem !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
+
+  .tip-amount-label {
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    opacity: 0.95 !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
+
+  /* Override any potential Tailwind or framework conflicts */
+  .tip-amount-main::before,
+  .tip-amount-main::after,
+  .tip-amount-label::before,
+  .tip-amount-label::after {
+    content: none !important;
+  }
+}
+
+@keyframes gradient-x {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes glow {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Enhanced page transition styles */
+body.route-transitioning {
+  overflow: hidden;
+}
+
+/* View Transition API support */
+@supports (view-transition-name: none) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.6s;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  
+  ::view-transition-old(root) {
+    animation-name: slide-out-left;
+  }
+  
+  ::view-transition-new(root) {
+    animation-name: slide-in-right;
+  }
+}
+
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%) scale(0.98);
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%) scale(0.98);
+    opacity: 0;
+    filter: blur(5px);
+  }
+  to {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* Smooth transitions for all interactive elements */
+button, a, input, [role="button"] {
+  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Enhanced focus states */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(52, 211, 153, 0.5);
+  outline-offset: 2px;
+}
+
+/* EMERGENCY FIX: Ultra aggressive tip amount text visibility */
+.tip-amount-main[data-tip-amount="true"],
+.tip-amount-label[data-tip-amount="true"],
+*[data-tip-amount="true"] {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  -webkit-text-stroke: 1px rgba(255,255,255,0.3) !important;
+  text-shadow: 
+    0 0 3px #ffffff,
+    0 0 6px #ffffff, 
+    0 0 9px #ffffff,
+    0 0 12px rgba(16, 185, 129, 0.8),
+    0 0 15px rgba(16, 185, 129, 0.6),
+    2px 2px 4px rgba(0,0,0,0.9) !important;
+  font-weight: 900 !important;
+  position: relative !important;
+  z-index: 10000 !important;
+  filter: brightness(1.3) contrast(1.4) !important;
+  opacity: 1 !important;
+}
+
+/* Force white text on all tip buttons - nuclear option */
+button[class*="stagger-item"] *,
+*[class*="tip-amount"] *,
+button div:contains("$"),
+*:contains("Quick Tip"),
+*:contains("Great"),
+*:contains("Excellent"), 
+*:contains("Amazing") {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: 0 0 5px #ffffff, 2px 2px 4px rgba(0,0,0,0.9) !important;
+  font-weight: 700 !important;
+}

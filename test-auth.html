@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth Test</title>
+</head>
+<body>
+    <h1>Authentication Test</h1>
+    <button onclick="testLogin()">Test Login</button>
+    <button onclick="testUser()">Test Get User</button>
+    <button onclick="testEntitlements()">Test Entitlements</button>
+    <div id="results"></div>
+
+    <script>
+        async function testLogin() {
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        email: 'dkyleaustin@gmail.com',
+                        password: 'Kd10085340$'
+                    })
+                });
+                
+                const result = await response.json();
+                document.getElementById('results').innerHTML = '<h3>Login Result:</h3><pre>' + JSON.stringify(result, null, 2) + '</pre>';
+                console.log('Login result:', result);
+            } catch (error) {
+                console.error('Login error:', error);
+                document.getElementById('results').innerHTML = '<h3>Login Error:</h3><pre>' + error.message + '</pre>';
+            }
+        }
+
+        async function testUser() {
+            try {
+                const response = await fetch('/api/auth/user', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include'
+                });
+                
+                const result = await response.json();
+                document.getElementById('results').innerHTML = '<h3>User Result:</h3><pre>' + JSON.stringify(result, null, 2) + '</pre>';
+                console.log('User result:', result);
+            } catch (error) {
+                console.error('User error:', error);
+                document.getElementById('results').innerHTML = '<h3>User Error:</h3><pre>' + error.message + '</pre>';
+            }
+        }
+
+        async function testEntitlements() {
+            try {
+                const response = await fetch('/api/entitlements', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include'
+                });
+                
+                const result = await response.json();
+                document.getElementById('results').innerHTML = '<h3>Entitlements Result:</h3><pre>' + JSON.stringify(result, null, 2) + '</pre>';
+                console.log('Entitlements result:', result);
+            } catch (error) {
+                console.error('Entitlements error:', error);
+                document.getElementById('results').innerHTML = '<h3>Entitlements Error:</h3><pre>' + error.message + '</pre>';
+            }
+        }
+    </script>
+</body>
+</html>

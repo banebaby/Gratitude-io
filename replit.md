@@ -1,0 +1,100 @@
+# Overview
+
+Gratitude.io is a profitable startup business platform revolutionizing digital tipping for service workers through data-driven optimization and comprehensive monetization strategies. It operates on a freemium SaaS model with revenue streams from subscriptions, transaction fees, enterprise solutions, and strategic partnerships. The platform targets the $45B+ global tipping market with scalable B2B2C distribution, emphasizing elegant design and sophisticated UX. The primary business vision is recurring revenue from subscriptions and transaction fees, with significant market potential.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language with viral money-focused messaging.
+UI/UX Priority: Streamlined professional interface design that matches web app consistency while maintaining animated money graphics and live updating metrics. Emphasizes visual impact with smooth number transitions and real-time synchronization.
+Brand Direction: **Gratitude.io** - The elegant name that emphasizes meaningful appreciation and sophisticated service recognition for professionals.
+
+# System Architecture
+
+## Frontend Architecture
+- **Framework**: React with TypeScript using Vite
+- **Styling**: Tailwind CSS with a viral money-focused design system (animated gradients, SVG graphics, high-impact visual effects)
+- **Component Library**: Radix UI primitives with custom components (MoneyFlowSVG, GlassCard, GradientButton, AnimatedStats)
+- **Routing**: Wouter for client-side routing
+- **State Management**: React Query (TanStack Query) for server state management and real-time payment verification
+- **UI Theme**: Gratitude.io brand with cyan/teal gradients, elegant design elements
+- **Animations**: Unified CSS-based transition system with theme-consistent colors.
+- **Mobile-First Design**: Responsive design with 390x844 viewport optimization.
+- **Navigation System**: Single UnifiedNavigation component with responsive design - mobile bottom navigation with glass morphism, desktop collapsible sidebar starting at 16px width for space efficiency.
+
+## Backend Architecture
+- **Runtime**: Node.js with Express.js server
+- **Database**: PostgreSQL with Drizzle ORM
+- **Schema**: Structured tables for workers, tips, analytics, and QR scan tracking
+- **API Design**: RESTful endpoints for worker management, tip processing, and analytics
+
+## Data Storage Solutions
+- **Primary Database**: PostgreSQL (configured for Neon serverless)
+- **ORM**: Drizzle with TypeScript schema definitions
+
+## Authentication and Authorization
+- **Authentication Model**: Lightweight profile creation without complex auth barriers.
+- **Session Management**: Enhanced cookie-based session management with httpOnly cookies, server-side validation, automatic session refresh, and cross-tab logout synchronization.
+- **Session Persistence**: Robust authentication persistence system with page refresh handling, periodic session validation (5-minute intervals), and visibility change detection.
+- **Security Model**: Public tip pages, optional enhanced features with simple email verification for premium users. Token blacklisting for secure logout with comprehensive session cleanup.
+
+## Payment Processing
+- **Primary Provider**: Stripe integration with comprehensive payment verification and backend validation (direct PaymentIntent approach).
+- **Alternative Methods**: Deep links for Venmo, CashApp, and Zelle.
+- **Verification System**: Multi-layered payment verification with backend API validation.
+- **Review Integration**: Star-rating validation system with appreciation-focused messaging.
+
+## Feature Specifications
+- **Streamlined Profile Setup**: Single unified profile creation flow, redirecting to QR generation upon completion.
+- **Enhanced Badge System**: Reactive Pro/Free tier badge system with smooth animations and real-time tier change detection.
+- **Hold-to-Tip Interface**: Revolutionary press-and-slide gesture for amount selection with liquid gradient ring and haptic feedback.
+- **Smart Dock Payment**: Adaptive payment method selection based on device platform with in-app browser detection and deep link optimization.
+- **Micro-Impact Bar**: Real-time impact visualization showing rent percentage, work time equivalent, and meaningful context.
+- **Return-to-Review System**: Intelligent review prompts after payment handoff with Google/Yelp integration and wallet pass generation.
+- **QR Code Setup Flow**: Multi-step wizard for QR code generation, with Pro users unlocking advanced sizes and styles.
+- **Avatar System**: Comprehensive avatar upload system with file validation, object storage integration, and real-time display updates.
+- **Freemium Gating**: Strict enforcement of feature limitations for Free users with clear upgrade prompts for Pro features.
+- **Tip Management**: Professional dashboard featuring earnings stats, bulk approval, filtering, and visual design using slate-900/emerald gradient theme. Earnings calculations only count verified and approved tips.
+- **Unified Profile System**: Consolidated all profile management into a single unified component.
+- **Conditional Navigation**: Profile menu item appears only after initial profile setup is complete.
+- **Account Settings**: Rebuilt with core, working features (notifications, security, account actions).
+- **Dashboard Redesign**: Streamlined layout with clean action hierarchy.
+- **Navigation Redesign**: Modern glass morphism design, collapsible sidebar, enhanced Pro upgrade section.
+- **Profile Form Redesign**: Unified card design, consistent spacing, clean input styling.
+- **Google Review Flow**: Modal with CTA to leave Google review after successful 4+ star tip.
+- **Amount Display Redesign**: Stunning amount confirmation section with multi-layer glow effects, glass morphism cards, and animated gradient text.
+- **Multi-user Support**: Verified multi-user functionality with proper session isolation and concurrent authentication.
+- **Avatar System Fix**: Resolved avatar upload and display issues by consolidating duplicate routes, fixing authentication middleware conflicts, and ensuring proper file serving from uploads directory.
+- **Unified Profile Setup Flow**: Implemented subtle profile setup notifications and unified routing system where dashboard/QR/tips/settings redirect to profile setup page when profile is incomplete, maintaining consistent user experience across landscape and portrait orientations.
+- **Enhanced Tip Analytics**: Comprehensive timestamp tracking and analytics sharding keys for advanced analytics.
+- **Analytics Theme Integration**: Analytics page now matches website's glass morphism theme with emerald/teal gradients and professional layout.
+- **Real Analytics Calculations**: Backend calculates actual best day, peak hour, and daily averages from verified approved tips.
+- **Compact Tip Heatmap**: Redesigned heatmap with smaller grid (6 hours x 7 days) for better page space usage and clearer visualization.
+- **Universal Pro/Free Badge**: Navigation badge system works seamlessly across all devices (collapsed/expanded states).
+- **Improved Button Spacing**: Quick management buttons have better spacing and visual separation.
+- **Savings Goal Integration Planning**: Documented future savings goal system integration points for unified analytics workflow.
+
+# External Dependencies
+
+## Core Framework Dependencies
+- **React Ecosystem**: React 18 with TypeScript, Vite
+- **UI Components**: Radix UI primitives
+- **Styling**: Tailwind CSS with PostCSS
+
+## Database and Backend Services
+- **Database**: Neon PostgreSQL serverless database
+- **ORM**: Drizzle ORM
+- **Validation**: Zod schemas for form validation
+
+## Payment and Financial Services
+- **Payment Processing**: Stripe API for credit card payments and checkout sessions
+- **Mobile Payments**: Deep linking integration with Venmo, CashApp, and Zelle apps
+- **QR Code Generation**: External QR code API service
+
+## Development and Tooling
+- **Development Server**: Vite
+- **Charts & Analytics**: Recharts
+- **Forms**: React Hook Form
+
+## Third-Party Integrations
+- **Review Platforms**: Google and Yelp review link integration
+- **Font Loading**: Google Fonts

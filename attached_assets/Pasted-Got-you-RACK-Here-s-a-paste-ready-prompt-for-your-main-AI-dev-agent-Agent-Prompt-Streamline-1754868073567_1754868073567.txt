@@ -1,0 +1,144 @@
+Got you, RACK. Here’s a paste-ready prompt for your main AI/dev agent.
+
+# Agent Prompt: Streamlined Review Funnel (Gratitude.io)
+
+**Objective**
+Turn the current “Leave a Review (Optional)” block into a 2–3-tap funnel that (a) captures a star rating, (b) offers a pre-generated, unique, non-redundant review the guest can accept or edit, and (c) writes rating + text into the existing analytics/metrics pipeline exactly like other app events.
+
+**UX Flow (mobile-first)**
+
+1. **Step 1 – Stars (mandatory):** Show 5 empty stars. On tap:
+
+   * Save `rating` (1–5).
+   * If `rating >= 4`, go to Quick Review. If `< 4`, route to “Help us improve” (private feedback) with an option to still post a public review.
+2. **Step 2 – Quick Review (default path):**
+
+   * Auto-generate a 1–2 sentence review preview (editable) + 3–6 **chips** (e.g., “Friendly,” “Fast,” “Handled with care,” “Clean car,” “Polite,” “Went above & beyond”).
+   * Buttons: **Submit** (1 tap), **Edit** (opens full textarea), **Use my own** (skips generated).
+3. **Step 3 – Optional fields:** “Your name” (default anonymous). Toggle for “Tip sent receipt reference” (off by default).
+4. **Submit:** On press, write to `reviews` store and emit analytics events (see below).
+5. **Low-rating flow (<4 stars):**
+
+   * Short textarea: “What went wrong?” + issue chips (wait time, attitude, care, payment, other).
+   * Buttons: **Send privately** (default), **Post publicly anyway**.
+
+**Copy Generation Requirements**
+
+* Provide a **composable template system**: sentence fragments combined mathematically to avoid repeats.
+* Each suggestion must be **unique** within a cooldown window and **non-redundant** (no repeated n-grams).
+* Respect name/pronoun availability (staff name present vs not). Avoid claims about outcomes (no “best ever” unless guest selects the “superlative” chip).
+
+**Template Structure (slots)**
+
+* `openers`: “Shoutout to”, “Big thanks to”, “Appreciate”, “Kudos for”, “Great service from”
+* `actor`: “\[StaffFirstName]”, “the valet team”, “the crew”, “the attendant”
+* `verb_phrases`: “for being”, “for staying”, “for providing”, “for the”, “for making it”
+* `qualities`: “super friendly”, “quick and smooth”, “professional”, “courteous”, “detail-oriented”, “helpful”
+* `context`: “pickup”, “drop-off”, “morning rush”, “evening event”, “hotel check-in”
+* `closers`: “Made my day.”, “Would tip again.”, “Thanks!”, “Much appreciated.”, “Five stars.”
+* `extras` (optional): “car looked spotless”, “clear directions”, “easy payment”, “felt taken care of”
+
+**Assembly Rules**
+
+* Template A: `{openers} {actor} {verb_phrases} {qualities} during {context}. {closers}`
+* Template B: `{actor} was {qualities}. {extras}. {closers}`
+* Template C: `Service was {qualities} — {extras}. {closers}`
+
+**Uniqueness/Anti-Redundancy**
+
+* Compute a **content hash** of the final suggestion (e.g., SHA-1).
+* Keep a `suggestion_usage` table with fields: `hash`, `last_used_at`, `times_used`.
+* Enforce: do not reuse a hash within **30 days** OR until `times_used < frequency_cap` (configurable, e.g., 5).
+* Also compute **3-gram Jaccard similarity** against last 200 suggestions; reject if similarity ≥ 0.7.
+* If rejected, regenerate with different slots/chips.
+
+**Data Model (collections / tables)**
+
+* `reviews`
+
+  * `review_id` (uuid)
+  * `session_id`
+  * `staff_id`
+  * `rating` (int 1–5)
+  * `text_final` (string)
+  * `text_generated` (string|null)
+  * `template_id` (string|null)
+  * `chips_selected` (string\[])
+  * `name` (string|null)
+  * `is_public` (bool)
+  * `created_at` (iso)
+* `suggestion_usage`
+
+  * `hash` (string, pk)
+  * `template_id`
+  * `slots_used` (object)
+  * `times_used` (int)
+  * `last_used_at` (iso)
+
+**APIs**
+
+* `POST /v1/review/suggest`
+
+  * in: `{ staff_id, context?, rating, locale?, max_len? }`
+  * out: `{ suggestion_id, text, template_id, slots_used, chips: string[] }`
+* `POST /v1/review/submit`
+
+  * in: `{ session_id, staff_id, rating, text_final, suggestion_id?, template_id?, chips_selected?, name?, is_public }`
+  * out: `{ review_id }`
+* `POST /v1/review/feedback` (for <4 stars private)
+
+  * in: `{ session_id, staff_id, rating, issues: string[], notes? }`
+
+**Analytics / Metrics (align with existing event schema)**
+
+* Emit events:
+
+  * `review_rating_selected` `{session_id, staff_id, rating}`
+  * `review_suggestion_shown` `{session_id, suggestion_id, template_id}`
+  * `review_chip_toggled` `{chip, on_off}`
+  * `review_submitted` `{review_id, rating, is_public, used_generated: boolean, time_to_submit_ms}`
+  * `review_feedback_submitted` `{rating, issues[]}`
+* Persist `rating` to the same numeric metric used elsewhere (field name: **exactly** `rating` 1–5). No remapping.
+
+**Constraints**
+
+* No preselected stars.
+* One-hand reach targets ≥ 44px.
+* Submit is disabled until star selected.
+* Works offline for up to 30s with retry queue.
+* i18n-ready; templates live in locale files.
+
+**Accessibility**
+
+* Label stars with aria (`1 star`…`5 stars`).
+* Chips are buttons with pressed state.
+* High contrast and focus styles.
+
+**Security & Integrity**
+
+* Rate limit suggestions per session.
+* Strip PII from generated text unless user adds it.
+* Profanity filter on final text with user confirmation if triggered.
+
+**Sample Suggestion Outputs (en-US)**
+
+* “Big thanks to Kyle for being super friendly during pickup. Would tip again.”
+* “The valet team was quick and smooth — car looked spotless. Much appreciated.”
+* “Service was professional — easy payment. Five stars.”
+
+**Acceptance Criteria**
+
+* From star tap to submitted quick review ≤ **2 taps** and **<6 seconds** median.
+* Duplicate suggestion rate (hash collisions) **<1%** over rolling 30 days.
+* 10%+ lift in review submit rate vs. current baseline.
+* All events appear in the existing metrics dashboard under the same `rating` dimension.
+
+**Deliverables**
+
+1. Updated UI (Stars → Quick Review → Submit), responsive.
+2. Template engine + anti-redundancy logic + locale files.
+3. API endpoints and migrations.
+4. Unit tests for generation uniqueness and event emission.
+5. Feature flag `reviews.quick_flow` for safe rollout (A/B).
+
+Build this exactly; keep it tight, fast, and measurable.
