@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { TrendingUp, DollarSign } from 'lucide-react';
+import { formatDate } from '@/lib/format';
 
 interface EarningsData {
   date: string;
@@ -20,10 +21,17 @@ export function EarningsChart({ data, timeframe }: EarningsChartProps) {
     
     return data.map(item => ({
       date: item.date,
-      name: new Date(item.date).toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric' 
-      }),
+      name: (() => {
+        // Improved date formatting with better mobile readability
+        const date = new Date(item.date);
+        if (timeframe === '7d') {
+          return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+        } else if (timeframe === '30d') {
+          return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        } else {
+          return date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+        }
+      })(),
       earnings: item.amount || 0,
       tips: item.tips || 0,
       avgTip: item.avgTip || 0
@@ -142,16 +150,16 @@ export function EarningsChart({ data, timeframe }: EarningsChartProps) {
                     data-testid={`earnings-bar-${index}`}
                   />
                   
-                  {/* Date label - improved mobile readability */}
-                  <div className={`text-[9px] md:text-xs mt-1 md:mt-2 transition-all duration-300 text-center leading-tight ${
+                  {/* Date label - improved mobile readability and proper sizing */}
+                  <div className={`text-[10px] md:text-sm mt-1 md:mt-2 transition-all duration-300 text-center leading-tight font-medium ${
                     timeframe === '7d' 
                       ? 'text-slate-300' 
                       : timeframe === '30d'
-                      ? 'text-slate-400 transform rotate-45 origin-center mt-3 md:mt-4'
-                      : 'text-slate-500 text-[8px] md:text-[10px] transform rotate-45 origin-center mt-4 md:mt-5'
+                      ? 'text-slate-400'
+                      : 'text-slate-500 text-[9px] md:text-xs'
                   }`}>
-                    <span className="block">
-                      {timeframe === '90d' ? item.name.replace(' ', '\n') : item.name}
+                    <span className="block whitespace-nowrap">
+                      {item.name}
                     </span>
                   </div>
                   

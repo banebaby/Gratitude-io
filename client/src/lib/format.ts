@@ -58,3 +58,54 @@ export function formatPercentage(value: number | string | undefined | null, deci
   const safeValue = toSafeNumber(value, 0);
   return safeValue.toFixed(decimals);
 }
+
+/**
+ * Formats a 24-hour time value to 12-hour format (8 PM, 12 AM, etc.)
+ * @param hour - Hour in 24-hour format (0-23)
+ * @returns Formatted time string in 12-hour format
+ */
+export function formatTimeHour(hour: number): string {
+  if (hour === 0) return '12 AM';
+  if (hour === 12) return '12 PM';
+  if (hour < 12) return `${hour} AM`;
+  return `${hour - 12} PM`;
+}
+
+/**
+ * Converts military time string (like "23:00") to 12-hour format
+ * @param militaryTime - Time in HH:MM format
+ * @returns Formatted time string in 12-hour format
+ */
+export function formatMilitaryTime(militaryTime: string): string {
+  if (!militaryTime || typeof militaryTime !== 'string') return 'N/A';
+  
+  const [hourStr] = militaryTime.split(':');
+  const hour = parseInt(hourStr, 10);
+  
+  if (isNaN(hour) || hour < 0 || hour > 23) return 'N/A';
+  
+  return formatTimeHour(hour);
+}
+
+/**
+ * Formats date for consistent display across the app
+ * @param date - Date string or Date object
+ * @param options - Intl.DateTimeFormat options
+ * @returns Formatted date string
+ */
+export function formatDate(date: string | Date, options?: Intl.DateTimeFormatOptions): string {
+  try {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(dateObj.getTime())) return 'Invalid Date';
+    
+    const defaultOptions: Intl.DateTimeFormatOptions = {
+      month: 'short',
+      day: 'numeric',
+      ...options
+    };
+    
+    return dateObj.toLocaleDateString('en-US', defaultOptions);
+  } catch (error) {
+    return 'Invalid Date';
+  }
+}
