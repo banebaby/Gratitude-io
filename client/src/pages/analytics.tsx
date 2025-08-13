@@ -58,7 +58,7 @@ export default function Analytics() {
     endpoint: `/api/analytics/earnings?timeframe=${timeframe}`,
     queryKey: ['/api/analytics/earnings', timeframe],
     enabled: !!analyticsData,
-    staleTime: 60000,
+    staleTime: 30000, // Reduced stale time for more responsive updates
     retry: 1
   });
 
@@ -145,9 +145,9 @@ export default function Analytics() {
   // Smart timeframe change with predictive loading
   const handleTimeframeChange = useCallback((newTimeframe: '7d' | '30d' | '90d') => {
     setTimeframe(newTimeframe);
-    // Immediately prefetch new timeframe data
-    setTimeout(() => prefetchEarnings(), 100);
-  }, [prefetchEarnings]);
+    // Invalidate current earnings cache and refetch with new timeframe
+    queryClient.invalidateQueries({ queryKey: ['/api/analytics/earnings'] });
+  }, [queryClient]);
 
   // Loading states optimization
   const isAnyLoading = analyticsLoading || earningsLoading || heatmapLoading;
@@ -263,7 +263,7 @@ export default function Analytics() {
                     key={period}
                     variant={timeframe === period ? "default" : "ghost"}
                     size="sm"
-                    onClick={() => setTimeframe(period)}
+                    onClick={() => handleTimeframeChange(period)}
                     className="text-xs"
                   >
                     {period === '7d' ? '7 Days' : period === '30d' ? '30 Days' : '90 Days'}

@@ -1237,25 +1237,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const topHour = peakHour.earnings > 0 ? peakHour.hour : '8 PM';
       const topDay = dailyData[parseInt(bestDayNum)]?.earnings > 0 ? dayNames[parseInt(bestDayNum)] : 'Friday';
 
-      // Generate earnings timeline (last 7 days)
+      // Generate earnings timeline (last 30 days for better insights)
       const now = new Date();
-      for (let i = 6; i >= 0; i--) {
+      for (let i = 29; i >= 0; i--) {
         const date = new Date(now);
         date.setDate(date.getDate() - i);
         const dateStr = date.toISOString().split('T')[0];
         
-        const dayTips = profiles.length > 0 ? await storage.getProfileTips(profiles[0].id) : [];
-        const dayFilteredTips = dayTips.filter(tip => 
-          tip.createdAt && tip.createdAt.toISOString().split('T')[0] === dateStr &&
-          tip.verificationStatus === 'verified' && tip.status === 'approved' // Only verified+approved tips
-        );
-        const dayEarnings = dayFilteredTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
+        let dayEarnings = 0;
+        let dayTipsCount = 0;
+        
+        // Aggregate earnings from all user profiles for each day
+        for (const profile of profiles) {
+          const profileTips = await storage.getProfileTips(profile.id);
+          const dayFilteredTips = profileTips.filter(tip => 
+            tip.createdAt && tip.createdAt.toISOString().split('T')[0] === dateStr &&
+            tip.verificationStatus === 'verified' && tip.status === 'approved' // Only verified+approved tips
+          );
+          dayEarnings += dayFilteredTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
+          dayTipsCount += dayFilteredTips.length;
+        }
         
         earningsData.push({
           date: dateStr,
-          earnings: dayEarnings,
-          tips: dayFilteredTips.length,
-          avgTip: dayFilteredTips.length > 0 ? dayEarnings / dayFilteredTips.length : 0
+          earnings: parseFloat(dayEarnings.toFixed(2)),
+          tips: dayTipsCount,
+          avgTip: dayTipsCount > 0 ? parseFloat((dayEarnings / dayTipsCount).toFixed(2)) : 0
         });
       }
 
@@ -2255,7 +2262,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get earnings chart data
+  // Get earnings chart data for user (all profiles combined)
+  app.get('/api/analytics/earnings', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+      
+      const { timeframe = '30d' } = req.query;
+      const days = timeframe === '7d' ? 7 : timeframe === '30d' ? 30 : 90;
+      
+      // Get user's profiles
+      const profiles = await storage.getUserProfiles(userId);
+      if (!profiles.length) {
+        return res.json([]);
+      }
+      
+      const earningsData = [];
+      const now = new Date();
+      
+      // Generate earnings timeline for the specified timeframe
+      for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        
+        let dayEarnings = 0;
+        let dayTipsCount = 0;
+        
+        // Aggregate earnings from all user profiles for each day
+        for (const profile of profiles) {
+          const profileTips = await storage.getProfileTips(profile.id);
+          const dayFilteredTips = profileTips.filter(tip => 
+            tip.createdAt && tip.createdAt.toISOString().split('T')[0] === dateStr &&
+            tip.verificationStatus === 'verified' && tip.status === 'approved'
+          );
+          dayEarnings += dayFilteredTips.reduce((sum, tip) => sum + parseFloat(tip.amount), 0);
+          dayTipsCount += dayFilteredTips.length;
+        }
+        
+        earningsData.push({
+          date: dateStr,
+          amount: parseFloat(dayEarnings.toFixed(2)),
+          tips: dayTipsCount,
+          avgTip: dayTipsCount > 0 ? parseFloat((dayEarnings / dayTipsCount).toFixed(2)) : 0
+        });
+      }
+      
+      res.json(earningsData);
+    } catch (error) {
+      console.error('Earnings chart error:', error);
+      res.status(500).json({ error: 'Failed to fetch earnings data' });
+    }
+  });
+
+  // Get earnings chart data for specific profile
   app.get('/api/analytics/earnings/:profileId', isAuthenticated, async (req, res) => {
     try {
       const { profileId } = req.params;
