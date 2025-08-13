@@ -19,12 +19,6 @@ export async function apiRequest(
   if (data && !(data instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
-  
-  // Add token to headers if available
-  const token = localStorage.getItem('gratitude-token');
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
 
   // Merge with any additional headers from options
   const finalHeaders = { ...headers, ...options?.headers };
@@ -33,7 +27,7 @@ export async function apiRequest(
     method,
     headers: finalHeaders,
     body: data instanceof FormData ? data : (data ? JSON.stringify(data) : undefined),
-    credentials: "include",
+    credentials: "include", // This sends cookies automatically
     ...options,
   });
 
@@ -47,17 +41,8 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const headers: Record<string, string> = {};
-    
-    // Add token to headers if available
-    const token = localStorage.getItem('gratitude-token');
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
     const res = await fetch(queryKey.join("/") as string, {
-      headers,
-      credentials: "include",
+      credentials: "include", // This sends cookies automatically
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
