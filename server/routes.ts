@@ -108,13 +108,32 @@ function verifyToken(token: string): { userId: string } | null {
 
 // Remove duplicate getCurrentUser - using centralized auth from auth.ts
 
-// Authentication middleware using centralized auth
+// Enhanced authentication middleware with fallback user resolution
 async function isAuthenticated(req: any, res: any, next: any) {
-  // User should already be loaded by the global getCurrentUser middleware
-  if (!req.user) {
+  try {
+    // First check if user is already loaded by global middleware
+    if (req.user) {
+      return next();
+    }
+    
+    // Fallback: Check session directly if user not loaded
+    if (req.session?.userId) {
+      try {
+        const user = await storage.getUser(req.session.userId);
+        if (user) {
+          req.user = user;
+          return next();
+        }
+      } catch (error) {
+        console.error('Error loading user in auth middleware:', error);
+      }
+    }
+    
     return res.status(401).json({ error: 'Authentication required' });
+  } catch (error) {
+    console.error('Authentication middleware error:', error);
+    return res.status(500).json({ error: 'Authentication error' });
   }
-  next();
 }
 
 // Validation schemas

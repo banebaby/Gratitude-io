@@ -49,18 +49,27 @@ export default function Analytics() {
     refetchOnWindowFocus: false
   });
 
-  // Optimized earnings data with advanced caching
-  const { 
-    data: earningsData, 
-    isLoading: earningsLoading,
-    prefetch: prefetchEarnings
-  } = useOptimizedQuery({
-    endpoint: `/api/analytics/earnings?timeframe=${timeframe}`,
-    queryKey: ['/api/analytics/earnings', timeframe],
-    enabled: !!analyticsData,
-    staleTime: 30000, // Reduced stale time for more responsive updates
-    retry: 1
-  });
+  // Use earnings data from main analytics endpoint instead of separate call
+  const earningsData = useMemo(() => {
+    if (!analyticsData?.earningsData) return [];
+    
+    // Filter earnings data based on selected timeframe
+    const now = new Date();
+    const daysToShow = timeframe === '7d' ? 7 : timeframe === '30d' ? 30 : 90;
+    const cutoffDate = new Date(now);
+    cutoffDate.setDate(cutoffDate.getDate() - daysToShow);
+    
+    return analyticsData.earningsData
+      .filter(item => new Date(item.date) >= cutoffDate)
+      .map(item => ({
+        date: item.date,
+        amount: item.earnings || 0,
+        tips: item.tips || 0,
+        avgTip: item.avgTip || 0
+      }));
+  }, [analyticsData, timeframe]);
+  
+  const earningsLoading = analyticsLoading;
 
   // Optimized heatmap data with extended cache
   const { 
@@ -118,14 +127,10 @@ export default function Analytics() {
       // Prefetch related data in background
       const timer = setTimeout(() => {
         prefetchHeatmap();
-        if (timeframe !== '30d') {
-          // Prefetch other timeframes
-          prefetchEarnings();
-        }
       }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [analyticsData, prefetchHeatmap, prefetchEarnings, timeframe]);
+  }, [analyticsData, prefetchHeatmap]);
 
   // Optimized refresh with performance tracking
   const handleRefresh = useCallback(() => {
@@ -137,17 +142,13 @@ export default function Analytics() {
     setTimeout(() => {
       if (heatmapData) prefetchHeatmap();
     }, 500);
-    setTimeout(() => {
-      if (earningsData) prefetchEarnings();
-    }, 1000);
-  }, [invalidateAnalytics, prefetchHeatmap, prefetchEarnings, heatmapData, earningsData, getQueryStats]);
+  }, [invalidateAnalytics, prefetchHeatmap, heatmapData, getQueryStats]);
 
-  // Smart timeframe change with predictive loading
+  // Smart timeframe change - earnings data now comes from main analytics
   const handleTimeframeChange = useCallback((newTimeframe: '7d' | '30d' | '90d') => {
     setTimeframe(newTimeframe);
-    // Invalidate current earnings cache and refetch with new timeframe
-    queryClient.invalidateQueries({ queryKey: ['/api/analytics/earnings'] });
-  }, [queryClient]);
+    // No need to invalidate separate earnings cache since data comes from main analytics
+  }, []);
 
   // Loading states optimization
   const isAnyLoading = analyticsLoading || earningsLoading || heatmapLoading;
