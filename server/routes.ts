@@ -1789,6 +1789,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'No active subscription found' });
       }
 
+      if (!stripe) {
+        return res.status(503).json({ error: 'Payment processing unavailable' });
+      }
+
       // Cancel the subscription at the end of the current period
       const subscription = await stripe.subscriptions.update(user.stripeSubscriptionId, {
         cancel_at_period_end: true,
@@ -1818,6 +1822,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       // In production, you should use a webhook secret
+      if (!stripe) {
+        return res.status(503).json({ error: 'Payment processing unavailable' });
+      }
       event = stripe.webhooks.constructEvent(req.body, sig as string, process.env.STRIPE_WEBHOOK_SECRET || '');
     } catch (err: any) {
       console.error('Webhook signature verification failed:', err.message);
