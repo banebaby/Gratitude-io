@@ -391,7 +391,7 @@ export default function Analytics() {
               </div>
             </div>
 
-            {/* QR Scans - Pro blur */}
+            {/* QR Scans - Pro gate */}
             <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-qr-scans">
               <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-blue-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
@@ -402,15 +402,26 @@ export default function Analytics() {
                   </Badge>
                 </div>
                 <div className="space-y-1 md:space-y-2">
-                  <p className={`text-xl md:text-2xl lg:text-3xl font-bold text-white break-words ${!isPro ? 'blur-sm' : ''}`}>
-                    {data.qrScans.toLocaleString()}
-                  </p>
+                  {isPro ? (
+                    <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
+                      {data.qrScans.toLocaleString()}
+                    </p>
+                  ) : (
+                    <div className="relative">
+                      <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/20 break-words">
+                        ••••
+                      </p>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Crown className="w-6 h-6 text-purple-400" />
+                      </div>
+                    </div>
+                  )}
                   <p className="text-xs md:text-sm text-slate-400">Total scans</p>
                 </div>
               </div>
             </div>
 
-            {/* Peak Hour - Pro blur */}
+            {/* Peak Hour - Pro gate */}
             <div className="glass-smooth p-3 md:p-4 lg:p-5 relative overflow-hidden group hover:scale-105 transition-transform duration-300" data-testid="card-peak-hour">
               <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-purple-500/20 to-transparent rounded-full -translate-y-6 translate-x-6 md:-translate-y-8 md:translate-x-8" />
               <div className="relative">
@@ -421,9 +432,20 @@ export default function Analytics() {
                   </Badge>
                 </div>
                 <div className="space-y-1 md:space-y-2">
-                  <p className={`text-xl md:text-2xl lg:text-3xl font-bold text-white break-words ${!isPro ? 'blur-sm' : ''}`} data-testid="text-peak-hour">
-                    {data.topHour || 'N/A'}
-                  </p>
+                  {isPro ? (
+                    <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words" data-testid="text-peak-hour">
+                      {data.topHour || 'N/A'}
+                    </p>
+                  ) : (
+                    <div className="relative">
+                      <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/20 break-words">
+                        ••••
+                      </p>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Crown className="w-6 h-6 text-purple-400" />
+                      </div>
+                    </div>
+                  )}
                   <p className="text-xs md:text-sm text-slate-400">Peak activity</p>
                 </div>
               </div>
@@ -498,21 +520,37 @@ export default function Analytics() {
               </Card>
             )}
 
-            {/* Peak Performance Only - Pro blur */}
-            <Card className="p-6">
-              <h3 className="font-semibold mb-4 flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                Peak Performance
-              </h3>
-              <div className="space-y-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Peak performance evening</span>
-                  <span className={`font-medium ${!isPro ? 'blur-sm' : ''}`} data-testid="text-peak-hour">
-                    {quickInsights.peakHour}
-                  </span>
+            {/* Peak Performance - Pro gate */}
+            {isPro ? (
+              <Card className="p-6">
+                <h3 className="font-semibold mb-4 flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5" />
+                  Peak Performance
+                </h3>
+                <div className="space-y-4 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600 dark:text-gray-400">Peak performance evening</span>
+                    <span className="font-medium" data-testid="text-peak-hour">
+                      {quickInsights.peakHour}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </Card>
+              </Card>
+            ) : (
+              <Card className="p-6 text-center">
+                <Crown className="w-8 h-8 text-purple-500 mx-auto mb-3" />
+                <h3 className="font-semibold mb-2">Peak Performance</h3>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                  See your best performing hours and optimize timing.
+                </p>
+                <Button 
+                  size="sm"
+                  onClick={() => setLocation('/subscribe')}
+                >
+                  Upgrade to Pro
+                </Button>
+              </Card>
+            )}
 
             {/* Export Analytics - Pro tier gate */}
             {isPro ? (
