@@ -13,7 +13,12 @@ export async function apiRequest(
   data?: unknown | undefined,
   options?: RequestInit
 ): Promise<Response> {
-  const headers: Record<string, string> = {};
+  // Get user's timezone for accurate analytics
+  const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  
+  const headers: Record<string, string> = {
+    'X-User-Timezone': userTimezone, // Send timezone with every request for analytics
+  };
   
   // Only set Content-Type for JSON data, not for FormData
   if (data && !(data instanceof FormData)) {
@@ -41,8 +46,14 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
+    // Get user's timezone for accurate analytics
+    const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    
     const res = await fetch(queryKey.join("/") as string, {
       credentials: "include", // This sends cookies automatically
+      headers: {
+        'X-User-Timezone': userTimezone, // Send timezone with every request for analytics
+      },
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

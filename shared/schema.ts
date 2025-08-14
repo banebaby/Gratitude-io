@@ -327,6 +327,29 @@ export const userSettings = pgTable("user_settings", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Daily analytics cache for improved performance and proper timezone-aware daily resets
+export const dailyAnalyticsCache = pgTable("daily_analytics_cache", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  analyticsDate: varchar("analytics_date", { length: 10 }).notNull(), // YYYY-MM-DD format
+  timezone: varchar("timezone", { length: 50 }).notNull().default('America/New_York'),
+  totalEarnings: decimal("total_earnings", { precision: 10, scale: 2 }).default('0.00'),
+  todayEarnings: decimal("today_earnings", { precision: 10, scale: 2 }).default('0.00'),
+  totalTips: integer("total_tips").default(0),
+  todayTips: integer("today_tips").default(0),
+  avgTip: decimal("avg_tip", { precision: 10, scale: 2 }).default('0.00'),
+  conversionRate: decimal("conversion_rate", { precision: 5, scale: 2 }).default('0.00'),
+  topHour: varchar("top_hour", { length: 10 }),
+  topDay: varchar("top_day", { length: 10 }),
+  isCurrentDay: boolean("is_current_day").default(true),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userDateIdx: index("daily_cache_user_date_idx").on(table.userId, table.analyticsDate),
+  timezoneIdx: index("daily_cache_timezone_idx").on(table.timezone),
+  isCurrentDayIdx: index("daily_cache_current_day_idx").on(table.isCurrentDay),
+}));
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   profiles: many(profiles),
