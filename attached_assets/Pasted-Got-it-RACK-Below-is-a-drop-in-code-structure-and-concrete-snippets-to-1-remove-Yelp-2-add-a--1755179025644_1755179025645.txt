@@ -1,0 +1,482 @@
+Got it, RACK. Below is a drop-in code structure and concrete snippets to (1) remove Yelp, (2) add a Google Review “Place ID Finder” in Profile Settings, (3) store the place_id, and (4) render a Write a review button that deep-links into Google’s review composer.
+
+I’m assuming a typical stack you’ve used before: Node/Express + Prisma (Postgres) for API and React/Next.js for the app. If yours differs, you can still copy the same endpoints/types and adjust the framework glue.
+
+⸻
+
+0) Environment
+
+.env
+
+GOOGLE_MAPS_API_KEY=xxxx_xxxxxxxxxxxxxxxxx
+# existing envs...
+
+
+⸻
+
+1) Data model changes (remove Yelp, add Google place_id)
+
+prisma/schema.prisma
+
+model UserProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  displayName   String?
+  locationText  String?    // optional freeform location string
+  // REMOVE Yelp fields:
+  // yelpBizId   String? 
+  // yelpUrl     String?
+  // ADD Google Places fields:
+  googlePlaceId String?    // stores Google's place_id
+  googlePlaceName String?  // cached chosen name
+  googlePlaceAddress String? // cached formatted address
+
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+}
+
+Migration note: if you have data, run a Prisma migration; it will drop Yelp columns and add the Google columns.
+
+⸻
+
+2) Server routes
+
+2.1 Router layout
+
+/server
+  /routes
+    profile.routes.ts
+    google.routes.ts
+  /services
+    profile.service.ts
+    google.service.ts
+  /lib
+    prisma.ts
+    googleMaps.ts
+
+server/lib/prisma.ts
+
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+
+server/lib/googleMaps.ts
+
+import fetch from 'node-fetch';
+
+const GOOGLE_API = 'https://maps.googleapis.com/maps/api/place';
+
+export async function placesTextSearch(query: string, key: string) {
+  const url = new URL(`${GOOGLE_API}/textsearch/json`);
+  url.searchParams.set('query', query);
+  url.searchParams.set('key', key);
+  // optional: bias to US if most users are here
+  url.searchParams.set('region', 'us');
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error('google_text_search_failed');
+  return res.json(); // { results: [...], status }
+}
+
+export async function placeDetails(placeId: string, key: string) {
+  const url = new URL(`${GOOGLE_API}/details/json`);
+  url.searchParams.set('place_id', placeId);
+  url.searchParams.set('fields', 'place_id,name,formatted_address,url');
+  url.searchParams.set('key', key);
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error('google_details_failed');
+  return res.json(); // { result, status }
+}
+
+/** Official “write review” deep-link */
+export function buildWriteReviewUrl(placeId: string) {
+  return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
+}
+
+server/services/google.service.ts
+
+import { placeDetails, placesTextSearch } from '../lib/googleMaps';
+
+export async function searchPlacesByText(query: string) {
+  const key = process.env.GOOGLE_MAPS_API_KEY!;
+  const data = await placesTextSearch(query, key);
+  if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
+    throw new Error(`google_text_search_status_${data.status}`);
+  }
+  // Normalize results for UI
+  return (data.results || []).map((r: any) => ({
+    placeId: r.place_id,
+    name: r.name,
+    address: r.formatted_address,
+  }));
+}
+
+export async function getPlaceById(placeId: string) {
+  const key = process.env.GOOGLE_MAPS_API_KEY!;
+  const data = await placeDetails(placeId, key);
+  if (data.status !== 'OK') {
+    throw new Error(`google_details_status_${data.status}`);
+  }
+  const r = data.result;
+  return {
+    placeId: r.place_id,
+    name: r.name,
+    address: r.formatted_address,
+  };
+}
+
+server/services/profile.service.ts
+
+import { prisma } from '../lib/prisma';
+
+export async function updateGooglePlaceForUser(userId: string, place: {
+  placeId: string, name: string, address: string
+}) {
+  return prisma.userProfile.upsert({
+    where: { userId },
+    create: {
+      userId,
+      googlePlaceId: place.placeId,
+      googlePlaceName: place.name,
+      googlePlaceAddress: place.address,
+    },
+    update: {
+      googlePlaceId: place.placeId,
+      googlePlaceName: place.name,
+      googlePlaceAddress: place.address,
+    }
+  });
+}
+
+export async function getProfile(userId: string) {
+  return prisma.userProfile.findUnique({ where: { userId } });
+}
+
+server/routes/google.routes.ts
+
+import { Router } from 'express';
+import { searchPlacesByText, getPlaceById } from '../services/google.service';
+
+export const googleRouter = Router();
+
+// GET /api/google/places?query=Gratitude%20Valet%20Dallas
+googleRouter.get('/places', async (req, res) => {
+  try {
+    const query = String(req.query.query || '').trim();
+    if (!query) return res.status(400).json({ error: 'missing_query' });
+    const results = await searchPlacesByText(query);
+    res.json({ ok: true, results });
+  } catch (e:any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// GET /api/google/place/:placeId
+googleRouter.get('/place/:placeId', async (req, res) => {
+  try {
+    const placeId = req.params.placeId;
+    const place = await getPlaceById(placeId);
+    res.json({ ok: true, place });
+  } catch (e:any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+server/routes/profile.routes.ts
+
+import { Router } from 'express';
+import { updateGooglePlaceForUser, getProfile } from '../services/profile.service';
+import { buildWriteReviewUrl } from '../lib/googleMaps';
+
+export const profileRouter = Router();
+
+// GET /api/profile/me
+profileRouter.get('/me', async (req: any, res) => {
+  // assume req.user.id is set by auth middleware
+  const userId = req.user.id;
+  const profile = await getProfile(userId);
+  const googleReviewUrl = profile?.googlePlaceId
+    ? buildWriteReviewUrl(profile.googlePlaceId)
+    : null;
+
+  res.json({ ok: true, profile, googleReviewUrl });
+});
+
+// POST /api/profile/google-place
+profileRouter.post('/google-place', async (req: any, res) => {
+  try {
+    const userId = req.user.id;
+    const { placeId, name, address } = req.body || {};
+    if (!placeId || !name) return res.status(400).json({ error: 'missing_fields' });
+
+    const updated = await updateGooglePlaceForUser(userId, { placeId, name, address: address || '' });
+
+    res.json({
+      ok: true,
+      profile: updated,
+      googleReviewUrl: updated.googlePlaceId ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(updated.googlePlaceId)}` : null
+    });
+  } catch (e:any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+server/index.ts (wire routes)
+
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { googleRouter } from './routes/google.routes';
+import { profileRouter } from './routes/profile.routes';
+
+const app = express();
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+
+// TODO: auth middleware that sets req.user.id
+app.use((req: any, _res, next) => { req.user = { id: req.headers['x-mock-user-id'] || 'dev-user-id' }; next(); });
+
+app.use('/api/google', googleRouter);
+app.use('/api/profile', profileRouter);
+
+app.get('/health', (_req, res) => res.json({ ok: true }));
+
+app.listen(process.env.PORT || 3000, () => {
+  console.log('API running');
+});
+
+
+⸻
+
+3) Frontend – Profile Settings UI
+
+3.1 File layout
+
+/app
+  /components
+    GooglePlaceFinder.tsx
+  /pages
+    settings
+      profile.tsx
+  /lib
+    api.ts
+
+app/lib/api.ts
+
+export async function apiGet<T>(path: string) {
+  const res = await fetch(path, { credentials: 'include' });
+  if (!res.ok) throw new Error('api_get_failed');
+  return res.json() as Promise<T>;
+}
+
+export async function apiPost<T>(path: string, body: any) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error('api_post_failed');
+  return res.json() as Promise<T>;
+}
+
+app/components/GooglePlaceFinder.tsx
+
+import React, { useState } from 'react';
+import { apiGet, apiPost } from '../lib/api';
+
+type Place = { placeId: string; name: string; address?: string };
+
+export default function GooglePlaceFinder(props: {
+  initialPlace?: Place | null;
+  onSaved?: (p: Place) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Place[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState<Place | null>(props.initialPlace || null);
+
+  async function search() {
+    const data = await apiGet<{ ok: boolean; results: Place[] }>(`/api/google/places?query=${encodeURIComponent(query)}`);
+    setResults(data.results || []);
+  }
+
+  async function save(p: Place) {
+    setSaving(true);
+    const data = await apiPost<{ ok: boolean; profile: any; googleReviewUrl: string | null }>(
+      '/api/profile/google-place',
+      { placeId: p.placeId, name: p.name, address: p.address }
+    );
+    setSaving(false);
+    setSelected(p);
+    props.onSaved?.(p);
+    // optionally show toast with data.googleReviewUrl
+  }
+
+  return (
+    <div className="card">
+      <h3>Connect Google Reviews</h3>
+      <p>Search your business as it appears on Google Maps and save it. We’ll use it to open the write-a-review screen.</p>
+
+      <div className="row">
+        <input
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Ex: Gratitude Valet Dallas TX"
+        />
+        <button onClick={search} disabled={!query.trim()}>Find</button>
+      </div>
+
+      {results.length > 0 && (
+        <ul className="results">
+          {results.map(p => (
+            <li key={p.placeId}>
+              <div>
+                <div className="name">{p.name}</div>
+                <div className="address">{p.address}</div>
+              </div>
+              <button onClick={() => save(p)} disabled={saving}>
+                {saving ? 'Saving...' : 'Use this place'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {selected && (
+        <div className="selected">
+          <strong>Selected:</strong> {selected.name} — {selected.address}
+        </div>
+      )}
+    </div>
+  );
+}
+
+app/pages/settings/profile.tsx
+
+import React, { useEffect, useState } from 'react';
+import GooglePlaceFinder from '../../components/GooglePlaceFinder';
+import { apiGet } from '../../lib/api';
+
+export default function ProfileSettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<any>(null);
+  const [reviewUrl, setReviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const data = await apiGet<{ ok: boolean; profile: any; googleReviewUrl: string | null }>('/api/profile/me');
+      setProfile(data.profile);
+      setReviewUrl(data.googleReviewUrl);
+      setLoading(false);
+    })();
+  }, []);
+
+  if (loading) return <div>Loading…</div>;
+
+  return (
+    <div className="settings">
+      <h2>Profile Settings</h2>
+
+      <GooglePlaceFinder
+        initialPlace={
+          profile?.googlePlaceId
+            ? { placeId: profile.googlePlaceId, name: profile.googlePlaceName, address: profile.googlePlaceAddress }
+            : null
+        }
+        onSaved={() => {
+          // refresh review URL
+          (async () => {
+            const data = await apiGet<{ ok: boolean; profile: any; googleReviewUrl: string | null }>('/api/profile/me');
+            setProfile(data.profile);
+            setReviewUrl(data.googleReviewUrl);
+          })();
+        }}
+      />
+
+      <div className="divider" />
+
+      <h3>Test your review link</h3>
+      <p>Open the Google review composer for your saved place.</p>
+      <button disabled={!reviewUrl} onClick={() => reviewUrl && window.open(reviewUrl, '_blank')}>
+        {reviewUrl ? 'Open Google Review' : 'Select a place above'}
+      </button>
+    </div>
+  );
+}
+
+
+⸻
+
+4) Remove Yelp logic cleanly
+
+Search and remove/replace:
+	•	Backend: delete any yelpBizId, yelpUrl fields/services/routes.
+	•	Frontend: remove “Connect Yelp” components, props, and conditional UI.
+	•	Replace any “Write a review on Yelp” button with the Google review button that uses googleReviewUrl from /api/profile/me.
+
+Example:
+
+// OLD
+// <a href={profile.yelpUrl} target="_blank">Write a Yelp review</a>
+
+// NEW
+<button
+  disabled={!googleReviewUrl}
+  onClick={() => googleReviewUrl && window.open(googleReviewUrl, '_blank')}
+>
+  Write a Google Review
+</button>
+
+
+⸻
+
+5) User-facing “Review” button (any page)
+
+Wherever you solicit reviews (tip success, receipt page, profile public page), gate on googlePlaceId.
+
+import { useEffect, useState } from 'react';
+import { apiGet } from '../lib/api';
+
+export function ReviewCta() {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const data = await apiGet<{ ok: boolean; profile: any; googleReviewUrl: string | null }>('/api/profile/me');
+      setUrl(data.googleReviewUrl);
+    })();
+  }, []);
+
+  if (!url) return null;
+
+  return (
+    <button className="primary" onClick={() => window.open(url!, '_blank')}>
+      ⭐ Leave a Google Review
+    </button>
+  );
+}
+
+
+⸻
+
+6) QA checklist (fast)
+	•	ENV: GOOGLE_MAPS_API_KEY set and valid.
+	•	Search: /api/google/places?query=Your Biz Name City returns results.
+	•	Select/Save: POST /api/profile/google-place stores fields; GET /api/profile/me returns googleReviewUrl.
+	•	Open composer: Clicking button opens Google review composer (signed-in users can submit).
+	•	Permissions: Confirm only the owner can modify their profile’s place.
+	•	Yelp removed: no dead imports, no props, no UI ghosts.
+
+⸻
+
+7) Notes for the AI agent
+	•	Do not add new navigation or extra buttons beyond existing patterns.
+	•	Keep existing animations; only replace Yelp hook points.
+	•	Use the exact Place ID → https://search.google.com/local/writereview?placeid=... for the composer.
+	•	Cache selected place’s name and formatted address for clarity and to avoid re-hitting the API on every page load.
+	•	All Google API calls are server-side (hide key); the UI only talks to /api/google/*.
+	•	Fail safe: if googlePlaceId is missing, hide the review CTA.
+
+⸻
+
+If you want this adapted to your exact folder names (e.g., Next.js “app/” router vs “pages/”), tell me which you’re on and I’ll map line-for-line.

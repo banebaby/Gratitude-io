@@ -71,7 +71,11 @@ export const profiles = pgTable("profiles", {
   cashappHandle: varchar("cashapp_handle", { length: 50 }),
   zelleInfo: varchar("zelle_info", { length: 100 }),
   paypalEmail: varchar("paypal_email", { length: 100 }),
-  // Review links
+  // Google Places integration - ENHANCED SCHEMA
+  googlePlaceId: varchar("google_place_id", { length: 255 }), // Official Google Place ID
+  googlePlaceName: varchar("google_place_name", { length: 255 }), // Cached business name
+  googlePlaceAddress: text("google_place_address"), // Cached formatted address
+  // Legacy field (deprecated - will be auto-generated from googlePlaceId)
   googleReviewUrl: text("google_review_url"),
   yelpReviewUrl: text("yelp_review_url"),
   // Settings

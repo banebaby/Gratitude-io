@@ -729,10 +729,8 @@ export default function TipPage() {
                       {profile.googleReviewUrl && (
                         <Button
                           onClick={() => {
-                            // CRITICAL FIX: Process Google Maps URL through helper to get direct review URL
-                            const result = processGoogleMapsUrl(profile.googleReviewUrl);
-                            const reviewUrl = result.isValid ? result.reviewUrl : profile.googleReviewUrl;
-                            window.open(reviewUrl, '_blank');
+                            // Use the stored googleReviewUrl which is now auto-generated from Place ID
+                            window.open(profile.googleReviewUrl, '_blank');
                           }}
                           className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
                         >

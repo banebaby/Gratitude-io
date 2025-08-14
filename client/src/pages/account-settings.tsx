@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -9,13 +9,15 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { 
   ArrowLeft, Save, LogOut, User, Bell, Shield, 
-  Mail, Globe, Trash2, AlertTriangle, Smartphone, Key, Copy, Download
+  Mail, Globe, Trash2, AlertTriangle, Smartphone, Key, Copy, Download, MapPin
 } from 'lucide-react';
+import GooglePlaceFinder from '@/components/GooglePlaceFinder';
 
 export default function AccountSettings() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   
   // Get profile for account info
   const { data: profile } = useQuery({
@@ -594,6 +596,29 @@ export default function AccountSettings() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Google Places Integration */}
+          <div className="mb-6">
+            <GooglePlaceFinder
+              initialPlace={
+                profile?.googlePlaceId
+                  ? {
+                      placeId: profile.googlePlaceId,
+                      name: profile.googlePlaceName || '',
+                      address: profile.googlePlaceAddress || ''
+                    }
+                  : null
+              }
+              onSaved={() => {
+                // Refresh profile data after saving
+                queryClient.invalidateQueries({ queryKey: ['/api/profiles/me'] });
+                toast({
+                  title: "Google Place connected!",
+                  description: "Your business is now connected for Google reviews.",
+                });
+              }}
+            />
           </div>
 
           {/* Actions */}

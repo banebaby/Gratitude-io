@@ -13,6 +13,7 @@ import { getUserEntitlements } from "@shared/entitlements";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { generateReviewSuggestion, validateSimilarity } from "./review-templates";
 import { notificationService } from "./notification-service";
+import { searchPlacesByText, getPlaceDetails, buildWriteReviewUrl, processGoogleMapsUrl } from "./lib/googleMaps";
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -1140,6 +1141,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Stats fetch error:', error);
       res.status(500).json({ error: 'Failed to fetch statistics' });
+    }
+  });
+
+  // ============================================
+  // GOOGLE PLACES INTEGRATION ROUTES  
+  // ============================================
+  
+  // Search Google Places by text query
+  app.get('/api/google/places', isAuthenticated, async (req, res) => {
+    try {
+      const query = String(req.query.query || '').trim();
+      if (!query) {
+        return res.status(400).json({ error: 'Query parameter is required' });
+      }
+
+      const results = await searchPlacesByText(query);
+      res.json({ ok: true, results });
+    } catch (error: any) {
+      console.error('Google Places search error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
+  // Get place details by Place ID
+  app.get('/api/google/place/:placeId', isAuthenticated, async (req, res) => {
+    try {
+      const { placeId } = req.params;
+      const place = await getPlaceDetails(placeId);
+      res.json({ ok: true, place });
+    } catch (error: any) {
+      console.error('Google Place details error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
+  // Save Google Place to user profile
+  app.post('/api/profile/google-place', isAuthenticated, async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const { placeId, name, address } = req.body || {};
+      if (!placeId || !name) {
+        return res.status(400).json({ error: 'Place ID and name are required' });
+      }
+
+      // Get user's profile
+      const profile = await storage.getProfile(req.user.id);
+      if (!profile) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      // Update profile with Google Place data
+      const updatedProfile = await storage.updateProfile(profile.id, {
+        googlePlaceId: placeId,
+        googlePlaceName: name,
+        googlePlaceAddress: address || '',
+        googleReviewUrl: buildWriteReviewUrl(placeId) // Auto-generate review URL
+      });
+
+      res.json({
+        ok: true,
+        profile: updatedProfile,
+        googleReviewUrl: buildWriteReviewUrl(placeId)
+      });
+    } catch (error: any) {
+      console.error('Google Place save error:', error);
+      res.status(500).json({ ok: false, error: error.message });
     }
   });
 

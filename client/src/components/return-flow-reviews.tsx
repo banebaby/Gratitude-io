@@ -70,13 +70,9 @@ export default function ReturnFlowReviews({
           {worker.googleReviewUrl && (
             <motion.button
               onClick={() => {
-                // CRITICAL FIX: Process Google Maps URL to get direct review link
+                // Use the stored googleReviewUrl which is now auto-generated from Place ID
                 if (worker.googleReviewUrl) {
-                  import('@/lib/googleMapsHelper').then(({ processGoogleMapsUrl }) => {
-                    const result = processGoogleMapsUrl(worker.googleReviewUrl!);
-                    const reviewUrl = result.isValid ? result.reviewUrl : worker.googleReviewUrl!;
-                    window.open(reviewUrl, '_blank');
-                  });
+                  window.open(worker.googleReviewUrl, '_blank');
                 }
               }}
               className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-glass hover:bg-glass-border rounded-lg transition-all duration-200 text-sm font-medium"
