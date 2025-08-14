@@ -263,10 +263,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Login request:', req.body);
       const { email, password } = loginSchema.parse(req.body);
       
+      // Sanitize email to match signup behavior (case-insensitive)
+      const sanitizedEmail = email.toLowerCase().trim();
+      
       // Find user
-      const user = await storage.getUserByEmail(email);
+      const user = await storage.getUserByEmail(sanitizedEmail);
       if (!user) {
-        console.log('User not found:', email);
+        console.log('User not found:', sanitizedEmail);
         return res.status(401).json({ error: 'Invalid credentials' });
       }
       
