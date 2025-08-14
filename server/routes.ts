@@ -1018,8 +1018,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const tipperName = req.body.customerName || 'Someone';
           const tipMessage = `New $${tipAmount.toFixed(2)} tip received from ${tipperName}!`;
           
-          // Send SMS notification if enabled
-          if (userSettings?.smsNotifications && userSettings?.phoneNumber && userSettings?.emailNotifications) {
+          // Send SMS notification if enabled and phone number provided
+          if (userSettings?.smsNotifications && userSettings?.phoneNumber) {
+            console.log(`Attempting to send SMS to ${userSettings.phoneNumber}: ${tipMessage}`);
             await notificationService.sendSMS(userSettings.phoneNumber, tipMessage);
           }
           
