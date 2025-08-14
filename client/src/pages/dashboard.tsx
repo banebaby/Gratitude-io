@@ -60,7 +60,7 @@ export default function Dashboard() {
   // Safe stats with proper fallbacks
   const stats = {
     totalEarnings: (analytics as any)?.totalEarnings || 0,
-    totalTips: (analytics as any)?.totalTips || 0,
+    todayEarnings: (analytics as any)?.todayEarnings || 0,
     qrScans: (analytics as any)?.qrScans || 0,
     conversionRate: (analytics as any)?.conversionRate || 0,
   };
@@ -133,53 +133,40 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Clean Performance Metrics - Two Main Squares + QR & Conversion */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 mb-12">
+        {/* Clean Performance Metrics - Combined Earnings Card + QR & Conversion */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6 mb-12">
           
-          {/* Total Earnings - Clean Square */}
-          <div className="group relative">
+          {/* Combined Earnings & Tips Card */}
+          <div className="sm:col-span-2 xl:col-span-1 group relative">
             <div className="glass-smooth border border-emerald-400/20 bg-gradient-to-br from-emerald-900/30 to-emerald-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-emerald-400/40">
               <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-400/10 rounded-full -translate-y-12 translate-x-12" />
               
               <div className="relative">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between mb-6">
                   <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
                     <DollarSign className="w-6 h-6 text-emerald-300" />
                   </div>
                   <span className="text-xs font-medium text-emerald-300 px-2 py-1 bg-emerald-500/20 rounded-full border border-emerald-400/30">
-                    LIFETIME
+                    EARNINGS
                   </span>
                 </div>
                 
-                <div>
+                {/* Total Earnings */}
+                <div className="mb-4">
                   <p className="text-sm font-medium text-emerald-200/60 mb-1">Total Earnings</p>
                   <p className="text-3xl font-bold text-white tracking-tight">
                     <AnimatedCurrency amount={stats.totalEarnings} />
                   </p>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          {/* Total Tips - Clean Square */}
-          <div className="group relative">
-            <div className="glass-smooth border border-teal-400/20 bg-gradient-to-br from-teal-900/30 to-teal-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-teal-400/40">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-teal-400/10 rounded-full -translate-y-10 translate-x-10" />
-              
-              <div className="relative">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center">
-                    <Star className="w-6 h-6 text-teal-300" />
-                  </div>
-                  <span className="text-xs font-medium text-teal-300 px-2 py-1 bg-teal-500/20 rounded-full border border-teal-400/30">
-                    TOTAL
-                  </span>
-                </div>
-                
+                {/* Divider */}
+                <div className="h-px bg-emerald-400/20 mb-4" />
+
+                {/* Today's Tips */}
                 <div>
-                  <p className="text-sm font-medium text-teal-200/60 mb-1">Total Tips</p>
-                  <p className="text-3xl font-bold text-white tracking-tight">
-                    <AnimatedCounter value={stats.totalTips} />
+                  <p className="text-sm font-medium text-emerald-200/60 mb-1">Today's Tips</p>
+                  <p className="text-2xl font-bold text-emerald-300 tracking-tight">
+                    <AnimatedCurrency amount={stats.todayEarnings} />
                   </p>
                 </div>
               </div>
