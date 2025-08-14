@@ -335,19 +335,6 @@ export default function Analytics() {
                   Limited Access
                 </Badge>
               )}
-              <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-                {(['7d', '30d', '90d'] as const).map((period) => (
-                  <Button
-                    key={period}
-                    variant={timeframe === period ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => handleTimeframeChange(period)}
-                    className="text-xs"
-                  >
-                    {period === '7d' ? '7 Days' : period === '30d' ? '30 Days' : '90 Days'}
-                  </Button>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -407,14 +394,9 @@ export default function Analytics() {
                       {data.qrScans.toLocaleString()}
                     </p>
                   ) : (
-                    <div className="relative">
-                      <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/20 break-words">
-                        ••••
-                      </p>
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <Crown className="w-6 h-6 text-purple-400" />
-                      </div>
-                    </div>
+                    <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/40 break-words">
+                      •••
+                    </p>
                   )}
                   <p className="text-xs md:text-sm text-slate-400">Total scans</p>
                 </div>
@@ -437,14 +419,9 @@ export default function Analytics() {
                       {data.topHour || 'N/A'}
                     </p>
                   ) : (
-                    <div className="relative">
-                      <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/20 break-words">
-                        ••••
-                      </p>
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <Crown className="w-6 h-6 text-purple-400" />
-                      </div>
-                    </div>
+                    <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/40 break-words">
+                      •••
+                    </p>
                   )}
                   <p className="text-xs md:text-sm text-slate-400">Peak activity</p>
                 </div>
@@ -455,6 +432,24 @@ export default function Analytics() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
           {/* Main Charts */}
           <div className="lg:col-span-2 space-y-6 lg:space-y-8">
+            {/* Time Period Selector - Above Earnings Chart */}
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold text-white">Earnings Overtime</h3>
+              <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                {(['7d', '30d', '90d'] as const).map((period) => (
+                  <Button
+                    key={period}
+                    variant={timeframe === period ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => handleTimeframeChange(period)}
+                    className="text-xs"
+                  >
+                    {period === '7d' ? '7 Days' : period === '30d' ? '30 Days' : '90 Days'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
             {/* Earnings Chart */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
