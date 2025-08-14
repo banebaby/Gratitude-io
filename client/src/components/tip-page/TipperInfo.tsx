@@ -18,7 +18,7 @@ export function TipperInfo({ selectedAmount, onInfoSubmit, onBack }: TipperInfoP
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim() && contact.trim()) {
+    if (isFormValid()) {
       onInfoSubmit({ 
         name: name.trim(), 
         contact: contact.trim(), 

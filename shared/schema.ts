@@ -95,6 +95,11 @@ export const tips = pgTable("tips", {
   paymentMethod: varchar("payment_method", { length: 20 }).notNull(), // 'stripe', 'venmo', 'cashapp', 'zelle'
   paymentIntentId: varchar("payment_intent_id", { length: 100 }),
   customerName: varchar("customer_name", { length: 100 }),
+  customerEmail: varchar("customer_email", { length: 255 }),
+  customerPhone: varchar("customer_phone", { length: 50 }),
+  customerContactType: varchar("customer_contact_type", { length: 10 }), // 'email' or 'phone'
+  reminderSentAt: timestamp("reminder_sent_at"), // Track when reminder was sent
+  reminderCount: integer("reminder_count").default(0), // Track number of reminders
   note: text("note"),
   rating: integer("rating"), // 1-5 stars
   reviewText: text("review_text"),

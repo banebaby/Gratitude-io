@@ -20,7 +20,10 @@ import {
   Zap,
   Heart,
   Gift,
-  Crown
+  Crown,
+  Send,
+  Mail,
+  Phone
 } from "lucide-react";
 
 interface Tip {
@@ -31,6 +34,11 @@ interface Tip {
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerContactType?: 'email' | 'phone';
+  reminderSentAt?: string;
+  reminderCount?: number;
   paymentMethod: string;
   rating?: number;
   reviewText?: string;

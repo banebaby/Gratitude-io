@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { CheckCircle, Trash2, Clock, DollarSign, TrendingUp, Target, Zap, CreditCard, Crown, Lock, BarChart3, Sparkles } from "lucide-react";
+import { CheckCircle, Trash2, Clock, DollarSign, TrendingUp, Target, Zap, CreditCard, Crown, Lock, BarChart3, Sparkles, Mail, Phone, Send } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -31,6 +31,11 @@ interface Tip {
   amount: string;
   paymentMethod: string;
   customerName: string | null;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerContactType?: 'email' | 'phone';
+  reminderSentAt?: string;
+  reminderCount?: number;
   note: string;
   status: string;
   verificationStatus: string;
@@ -49,6 +54,31 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedTip, setSelectedTip] = useState<Tip | null>(null);
+  
+  // Send reminder mutation
+  const sendReminderMutation = useMutation({
+    mutationFn: async (tipId: string) => {
+      return apiRequest('POST', `/api/tips/${tipId}/reminder`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Reminder sent!",
+        description: "Payment reminder has been sent to the customer.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/tips'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send reminder",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const handleSendReminder = (tipId: string) => {
+    sendReminderMutation.mutate(tipId);
+  };
 
   // Fetch all tips for unified management (approval + verification) with live updates
   const { data: tips = [], isLoading: tipsLoading } = useQuery<Tip[]>({
@@ -322,6 +352,29 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   )}
 
+                  {/* Contact info and reminder option for pending tips */}
+                  {tip.customerEmail || tip.customerPhone ? (
+                    <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 mb-2">
+                      {tip.customerEmail && (
+                        <div className="flex items-center gap-1">
+                          <Mail className="w-3 h-3" />
+                          <span>{tip.customerEmail}</span>
+                        </div>
+                      )}
+                      {tip.customerPhone && (
+                        <div className="flex items-center gap-1">
+                          <Phone className="w-3 h-3" />
+                          <span>{tip.customerPhone}</span>
+                        </div>
+                      )}
+                      {tip.reminderSentAt && (
+                        <Badge variant="outline" className="text-xs">
+                          Reminder sent {new Date(tip.reminderSentAt).toLocaleDateString()}
+                        </Badge>
+                      )}
+                    </div>
+                  ) : null}
+
                   {/* Action buttons - always visible and properly sized for mobile */}
                   {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
                     <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
@@ -334,6 +387,19 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Approve
                       </Button>
+                      {/* Send Reminder button for pending tips with contact info */}
+                      {(tip.customerEmail || tip.customerPhone) && tip.status === 'pending' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleSendReminder(tip.id)}
+                          disabled={sendReminderMutation.isPending}
+                          className="flex-1 py-2.5"
+                        >
+                          <Send className="w-4 h-4 mr-2" />
+                          Send Reminder
+                        </Button>
+                      )}
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button

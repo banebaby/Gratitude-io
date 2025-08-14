@@ -429,12 +429,18 @@ export class MemoryStorage implements IStorage {
     conversionRate: number;
   }> {
     const scans = await this.getQrScansByProfile(profileId);
-    const tips = await this.getTipsByProfile(profileId);
+    const allTips = await this.getTipsByProfile(profileId);
+    // Only count verified and approved tips for conversion rate
+    const verifiedTips = allTips.filter(tip => 
+      tip.verificationStatus === 'verified' && 
+      tip.status === 'approved'
+    );
     
     const totalScans = scans.length;
     const uniqueIps = new Set(scans.map(scan => scan.ipHash));
     const uniqueVisitors = uniqueIps.size;
-    const conversionRate = totalScans > 0 ? (tips.length / totalScans) * 100 : 0;
+    // Cap conversion rate at 100% to prevent unrealistic values
+    const conversionRate = totalScans > 0 ? Math.min((verifiedTips.length / totalScans) * 100, 100) : 0;
 
     return {
       totalScans,
@@ -462,6 +468,13 @@ export class MemoryStorage implements IStorage {
 
   async getTip(tipId: string): Promise<Tip | undefined> {
     return this.tips.get(tipId);
+  }
+  
+  async updateTip(tipId: string, updates: Partial<Tip>): Promise<void> {
+    const tip = this.tips.get(tipId);
+    if (tip) {
+      this.tips.set(tipId, { ...tip, ...updates });
+    }
   }
 
   async trackEvent(eventData: any): Promise<{ id: string }> {

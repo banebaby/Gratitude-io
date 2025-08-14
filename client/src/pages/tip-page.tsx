@@ -98,7 +98,10 @@ export default function TipPage() {
 
   const handleTipperInfo = (info: {name: string; contact: string; contactType: 'email' | 'phone'}) => {
     setTipperInfo(info);
-    setCurrentStep('payment');
+    // Small delay to prevent UI crashes when transitioning
+    setTimeout(() => {
+      setCurrentStep('payment');
+    }, 100);
   };
 
   const handlePayment = async (method: string) => {
@@ -110,9 +113,10 @@ export default function TipPage() {
         profileId: profile.id,
         amount: selectedAmount,
         paymentMethod: method,
-        tipperName: tipperInfo?.name,
-        tipperContact: tipperInfo?.contact,
-        tipperContactType: tipperInfo?.contactType,
+        customerName: tipperInfo?.name,
+        customerEmail: tipperInfo?.contactType === 'email' ? tipperInfo?.contact : undefined,
+        customerPhone: tipperInfo?.contactType === 'phone' ? tipperInfo?.contact : undefined,
+        customerContactType: tipperInfo?.contactType,
         rating: 5, // Default rating
         status: 'pending',
         verificationStatus: 'pending',
@@ -266,7 +270,7 @@ export default function TipPage() {
   }
 
   // Check if the current user owns this profile
-  const isOwner = isAuthenticated && user && profile && profile.userId && user.id === profile.userId;
+  const isOwner = isAuthenticated && user && 'id' in user && profile && profile.userId && user.id === profile.userId;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">

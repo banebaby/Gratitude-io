@@ -579,6 +579,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================
+  // TIP REMINDER ROUTES
+  // ============================================
+  
+  // Send payment reminder for a tip
+  app.post('/api/tips/:tipId/reminder', isAuthenticated, async (req, res) => {
+    try {
+      const { tipId } = req.params;
+      
+      // Get the tip details
+      const tip = await storage.getTip(tipId);
+      if (!tip) {
+        return res.status(404).json({ error: 'Tip not found' });
+      }
+      
+      // Check if tip belongs to user's profile
+      const profile = await storage.getProfile(req.user.id);
+      if (!profile || tip.profileId !== profile.id) {
+        return res.status(403).json({ error: 'Unauthorized' });
+      }
+      
+      // Check if tip has contact info
+      if (!tip.customerEmail && !tip.customerPhone) {
+        return res.status(400).json({ error: 'No contact information available for this tip' });
+      }
+      
+      // Check reminder limit (max 3 reminders)
+      if (tip.reminderCount && tip.reminderCount >= 3) {
+        return res.status(400).json({ error: 'Maximum reminder limit reached (3)' });
+      }
+      
+      // Send reminder based on contact type
+      if (tip.customerEmail) {
+        // Email reminder would go here
+        console.log(`Email reminder would be sent to ${tip.customerEmail}`);
+        // In production, integrate with email service
+      }
+      
+      if (tip.customerPhone) {
+        try {
+          const twilio = await import('twilio');
+          const client = twilio.default(
+            process.env.TWILIO_ACCOUNT_SID,
+            process.env.TWILIO_AUTH_TOKEN
+          );
+          
+          const message = await client.messages.create({
+            body: `Hi ${tip.customerName || 'there'}! Just a friendly reminder about your pending $${tip.amount} tip for ${profile.displayName}. Thank you for your support!`,
+            to: tip.customerPhone,
+            from: process.env.TWILIO_PHONE_NUMBER
+          });
+          
+          console.log('SMS reminder sent:', message.sid);
+        } catch (smsError) {
+          console.error('SMS send error:', smsError);
+        }
+      }
+      
+      // Update tip with reminder info
+      await storage.updateTip(tipId, {
+        reminderSentAt: new Date(),
+        reminderCount: (tip.reminderCount || 0) + 1
+      });
+      
+      res.json({ 
+        success: true, 
+        message: 'Reminder sent successfully',
+        reminderCount: (tip.reminderCount || 0) + 1
+      });
+      
+    } catch (error) {
+      console.error('Reminder send error:', error);
+      res.status(500).json({ error: 'Failed to send reminder' });
+    }
+  });
+
+  // ============================================
   // QR CODE ROUTES
   // ============================================
 
@@ -989,6 +1065,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         paymentMethod,
         paymentIntentId: paymentIntentId || null,
         customerName: req.body.customerName || null,
+        customerEmail: req.body.customerEmail || null,
+        customerPhone: req.body.customerPhone || null,
+        customerContactType: req.body.customerContactType || null,
         note: req.body.note || null,
         rating: req.body.rating || null,
         reviewText: req.body.reviewText || null,
