@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Star, MessageSquare, TrendingUp, Clock, DollarSign, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatedCurrency } from "@/components/animated-counter";
+import { AnimatedCurrency, AnimatedCounter } from "@/components/animated-counter";
 
 interface RecentTip {
   id: string;
@@ -149,93 +149,107 @@ export default function RecentActivity({ profileHandle, className = "" }: Recent
   };
 
   return (
-    <Card className={`border-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-lg ${className}`}>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-slate-700 dark:text-slate-300 text-sm sm:text-base">
-            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-500" />
-            Dashboard Overview
-            <Badge variant="outline" className="text-xs sm:text-sm">
-              {totalCount} Total Records
-            </Badge>
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="sm"
+    <div className={`relative overflow-hidden transition-all duration-500 ${className}`}>
+      {/* Background Effects */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-900/40 to-emerald-900/20 backdrop-blur-xl" />
+      <div className="absolute top-0 left-0 w-96 h-96 bg-emerald-400/5 rounded-full -translate-x-48 -translate-y-48" />
+      <div className="absolute bottom-0 right-0 w-64 h-64 bg-slate-400/5 rounded-full translate-x-32 translate-y-32" />
+      
+      {/* Content */}
+      <div className="relative border border-emerald-400/20 rounded-2xl p-8">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20 border border-emerald-400/30 flex items-center justify-center">
+              <TrendingUp className="w-6 h-6 text-emerald-300" />
+            </div>
+            <div>
+              <h3 className="text-2xl font-light text-white tracking-tight">Recent Activity</h3>
+              <p className="text-emerald-200/60 text-sm font-light">Incoming tips with pagination history</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="px-4 py-2 bg-emerald-500/10 border border-emerald-400/20 rounded-xl flex items-center gap-2">
+              <span className="text-sm font-medium text-emerald-300">
+                <AnimatedCounter value={totalCount} className="text-emerald-300" /> records
+              </span>
+            </div>
+            <button
               onClick={handleRefresh}
               disabled={isFetching}
-              className="h-8 w-8 p-0"
+              className="w-10 h-10 rounded-xl bg-slate-500/10 border border-slate-400/20 hover:bg-slate-500/20 transition-all duration-300 flex items-center justify-center group"
             >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            </Button>
+              <RefreshCw className={`w-5 h-5 text-slate-300 group-hover:text-white transition-colors ${isFetching ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-3 sm:space-y-4">
+
+        {/* Tips List */}
+        <div className="space-y-4">
           {recentTips.map((tip, index) => (
             <div 
               key={tip.id} 
-              className="group p-3 sm:p-4 rounded-xl bg-gradient-to-r from-slate-50 to-white dark:from-slate-700 dark:to-slate-800 border border-slate-200 dark:border-slate-600 hover:shadow-md transition-all duration-300"
+              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800/50 to-slate-900/50 border border-slate-700/50 backdrop-blur-sm hover:from-slate-800/60 hover:to-slate-900/60 transition-all duration-500 hover:scale-[1.02]"
             >
-              <div className="flex items-start gap-2 sm:gap-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 flex items-center justify-center shadow-md flex-shrink-0">
-                  <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
+              <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/5 to-teal-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              
+              <div className="relative p-6 flex items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/30 to-teal-500/30 border border-emerald-400/30 flex items-center justify-center flex-shrink-0">
+                  <DollarSign className="h-6 w-6 text-emerald-300" />
                 </div>
                 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl font-light text-white">
                         <AnimatedCurrency amount={parseFloat(tip.amount)} />
                       </span>
-                      <Badge variant="outline" className="text-xs capitalize">
+                      <div className="px-3 py-1 bg-emerald-500/20 border border-emerald-400/30 rounded-lg text-xs font-medium text-emerald-300 capitalize">
                         {tip.paymentMethod === 'cashapp' ? 'Cash App' : tip.paymentMethod}
-                      </Badge>
+                      </div>
                       {tip.status === 'approved' && (
-                        <Badge className="text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                        <div className="px-3 py-1 bg-green-500/20 border border-green-400/30 rounded-lg text-xs font-medium text-green-300">
                           Approved
-                        </Badge>
+                        </div>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                      <Clock className="w-3 h-3" />
+                    <div className="flex items-center gap-2 text-sm text-slate-400">
+                      <Clock className="w-4 h-4" />
                       {formatTimeAgo(tip.createdAt)}
                     </div>
                   </div>
                   
-                  <div className="space-y-2">
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                  <div className="space-y-3">
+                    <p className="text-sm text-slate-300">
                       From {tip.customerName || 'Anonymous'}
                     </p>
                     
                     {tip.rating && (
                       <div className="flex items-center gap-2">
                         {renderStars(tip.rating)}
-                        <span className="text-sm text-slate-600 dark:text-slate-400">
+                        <span className="text-sm text-slate-400">
                           ({tip.rating}/5 stars)
                         </span>
                       </div>
                     )}
                     
                     {tip.note && (
-                      <div className="bg-slate-100 dark:bg-slate-600 rounded-lg p-3">
-                        <p className="text-sm text-slate-700 dark:text-slate-300 italic">
+                      <div className="bg-slate-700/50 border border-slate-600/50 rounded-xl p-4">
+                        <p className="text-sm text-slate-200 italic">
                           "{tip.note}"
                         </p>
                       </div>
                     )}
                     
                     {tip.reviewText && (
-                      <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-3 border-l-4 border-amber-400">
-                        <div className="flex items-center gap-2 mb-1">
-                          <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                          <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                      <div className="bg-amber-500/10 border border-amber-400/20 rounded-xl p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <MessageSquare className="w-4 h-4 text-amber-400" />
+                          <span className="text-sm font-medium text-amber-300">
                             Review
                           </span>
                         </div>
-                        <p className="text-sm text-amber-800 dark:text-amber-200">
+                        <p className="text-sm text-amber-200">
                           "{tip.reviewText}"
                         </p>
                       </div>
@@ -247,37 +261,33 @@ export default function RecentActivity({ profileHandle, className = "" }: Recent
           ))}
         </div>
         
-        {/* Pagination Controls */}
+        {/* Beautiful Pagination Controls */}
         {totalPages > 1 && (
-          <div className="mt-6 flex items-center justify-between border-t border-slate-200 dark:border-slate-700 pt-4">
-            <div className="text-sm text-slate-600 dark:text-slate-400">
-              Page {currentPage} of {totalPages} • {totalCount} total records
+          <div className="mt-8 flex items-center justify-between border-t border-emerald-400/20 pt-6">
+            <div className="text-sm text-emerald-200/60">
+              Page <span className="text-emerald-300 font-medium">{currentPage}</span> of <span className="text-emerald-300 font-medium">{totalPages}</span> • <AnimatedCounter value={totalCount} className="text-emerald-300" /> total records
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
+            <div className="flex items-center gap-3">
+              <button
                 onClick={handlePreviousPage}
                 disabled={currentPage === 1 || isLoading}
-                className="h-8 px-3"
+                className="px-4 py-2 rounded-xl bg-slate-500/20 border border-slate-400/30 text-slate-300 hover:bg-slate-500/30 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 flex items-center gap-2"
               >
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4" />
                 Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
+              </button>
+              <button
                 onClick={handleNextPage}
                 disabled={currentPage === totalPages || isLoading}
-                className="h-8 px-3"
+                className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 flex items-center gap-2"
               >
                 Next
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

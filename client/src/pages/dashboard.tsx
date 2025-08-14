@@ -439,61 +439,7 @@ export default function Dashboard() {
           className="glass-smooth border border-white/10 bg-black/20 backdrop-blur-xl" 
         />
         
-        {/* Dashboard Overview - Live Stats */}
-        {!showWelcome && (
-          <div className="mt-12 animate-in fade-in duration-1000 delay-300">
-            <div className="glass-smooth border border-emerald-400/20 bg-gradient-to-br from-emerald-900/20 to-slate-900/30 backdrop-blur-xl rounded-2xl p-6 overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-400/5 rounded-full -translate-y-16 translate-x-16" />
-              
-              <div className="relative">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
-                      <BarChart3 className="w-5 h-5 text-emerald-300" />
-                    </div>
-                    <h3 className="text-xl font-light text-white">Live Overview</h3>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-emerald-200/60">
-                    <span>Production Scale</span>
-                    <span>•</span>
-                    <span>1000+ Users</span>
-                    <span>•</span>
-                    <span>Real-time Updates</span>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-emerald-200/60">Database Status</p>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-                      <span className="text-white font-medium">Connected & Optimized</span>
-                    </div>
-                    <p className="text-xs text-emerald-200/40">PostgreSQL with efficient pagination</p>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-emerald-200/60">Live Updates</p>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-teal-400 rounded-full animate-pulse" />
-                      <span className="text-white font-medium">Real-time Sync</span>
-                    </div>
-                    <p className="text-xs text-emerald-200/40">30-second cache with instant updates</p>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-emerald-200/60">Performance</p>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
-                      <span className="text-white font-medium">Optimized Queries</span>
-                    </div>
-                    <p className="text-xs text-emerald-200/40">Scalable for high-volume traffic</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+
       </div>
     </div>
   );
