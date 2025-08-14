@@ -135,12 +135,15 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
         variant: variables.action === 'delete' ? 'destructive' : 'default',
       });
       
-      // Invalidate all related queries for real-time sync
+      // Invalidate all related queries for real-time sync - including analytics
       queryClient.invalidateQueries({ queryKey: ['/api/tips/approval'] });
       queryClient.invalidateQueries({ queryKey: ['/api/tips/approval/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/analytics/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/tips/recent'] });
       queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/heatmap'] });
       queryClient.refetchQueries({ queryKey: ['/api/tips/approval/stats', profileHandle] });
+      queryClient.refetchQueries({ queryKey: ['/api/analytics'] });
       setSelectedTip(null);
     },
     onError: (error) => {
@@ -378,43 +381,48 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   ) : null}
 
-                  {/* Action buttons - always visible and properly sized for mobile */}
-                  {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                  {/* Action buttons - show for pending tips OR tips with contact info for reminders */}
+                  {((tip.verificationStatus === 'pending' && tip.status === 'completed') || (tip.customerEmail || tip.customerPhone)) && (
                     <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
-                      <Button
-                        size="sm"
-                        onClick={() => handleApprove(tip.id)}
-                        disabled={processTipMutation.isPending}
-                        className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
-                      >
-                        <CheckCircle className="w-4 h-4 mr-2" />
-                        Approve
-                      </Button>
-                      {/* Send Reminder button for tips with contact info */}
+                      {/* Only show approve/deny for pending tips */}
+                      {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                        <Button
+                          size="sm"
+                          onClick={() => handleApprove(tip.id)}
+                          disabled={processTipMutation.isPending}
+                          className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
+                        >
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Approve
+                        </Button>
+                      )}
+                      {/* Send Reminder button for tips with contact info - show for ALL tips with contact info */}
                       {(tip.customerEmail || tip.customerPhone) && (
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleSendReminder(tip.id)}
                           disabled={sendReminderMutation.isPending}
-                          className="flex-1 py-2.5"
+                          className="flex-1 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
                         >
                           <Send className="w-4 h-4 mr-2" />
                           Send Reminder
                         </Button>
                       )}
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={processTipMutation.isPending}
-                            className="flex-1 py-2.5"
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Deny
-                          </Button>
-                        </AlertDialogTrigger>
+                      {/* Only show deny button for pending tips */}
+                      {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={processTipMutation.isPending}
+                              className="flex-1 py-2.5"
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Deny
+                            </Button>
+                          </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Reject Tip?</AlertDialogTitle>
@@ -432,7 +440,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
-                      </AlertDialog>
+                        </AlertDialog>
+                      )}
                     </div>
                   )}
                 </div>
