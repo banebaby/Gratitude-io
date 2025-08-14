@@ -159,7 +159,7 @@ export default function Analytics() {
       return daysWithEarnings > 0 ? totalEarnings / daysWithEarnings : 0;
     })();
 
-    // Robust peak hour formatting
+    // Robust peak hour formatting with proper 12-hour conversion
     const peakHour = (() => {
       const topHour = data?.topHour;
       if (!topHour || topHour === 'N/A') return 'N/A';
@@ -177,6 +177,15 @@ export default function Analytics() {
           if (hour < 12) return `${hour} AM`;
           return `${hour - 12} PM`;
         }
+      }
+      
+      // Handle pure number format (like "23" instead of "23:00")
+      const hourNum = parseInt(topHour, 10);
+      if (!isNaN(hourNum) && hourNum >= 0 && hourNum <= 23) {
+        if (hourNum === 0) return '12 AM';
+        if (hourNum === 12) return '12 PM';
+        if (hourNum < 12) return `${hourNum} AM`;
+        return `${hourNum - 12} PM`;
       }
       
       return topHour;

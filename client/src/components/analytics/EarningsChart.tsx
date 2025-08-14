@@ -116,66 +116,75 @@ export function EarningsChart({ data, timeframe }: EarningsChartProps) {
         )}
       </div>
       
-      {/* Chart area - enhanced for mobile and desktop */}
+      {/* Chart area - completely redesigned for better performance and visuals */}
       <div className="h-48 md:h-64 lg:h-72 w-full relative overflow-hidden">
         {summaryStats.hasData ? (
           <div className="h-full flex items-end justify-between gap-0.5 md:gap-1 px-1">
             {processedData.map((item, index) => {
               const height = ((item.earnings || 0) / maxEarnings) * 100;
-              const isWeekend = new Date(item.date).getDay() % 6 === 0;
+              const isWeekend = new Date(item.date).getDay() === 0 || new Date(item.date).getDay() === 6;
               const hasEarnings = item.earnings > 0;
               
               return (
-                <div key={index} className="flex-1 flex flex-col items-center group relative min-w-0">
-                  {/* Earnings label - mobile responsive */}
-                  {hasEarnings && (
-                    <div className="text-[10px] md:text-xs text-emerald-300 mb-1 md:mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute bottom-full whitespace-nowrap bg-black/70 px-1 rounded z-10">
-                      ${item.earnings.toFixed(2)}
-                    </div>
-                  )}
-                  
-                  {/* Bar - improved styling and responsiveness */}
+                <div key={`earnings-${index}-${item.date}`} className="flex-1 flex flex-col items-center group relative min-w-0">
+                  {/* Bar with enhanced animations and proper height scaling */}
                   <div 
-                    className={`w-full max-w-full rounded-t-sm md:rounded-t transition-all duration-300 hover:scale-x-105 hover:scale-y-110 shadow-sm ${
+                    className={`w-full max-w-full rounded-t-sm md:rounded-t transition-all duration-500 ease-out group-hover:scale-x-110 group-hover:scale-y-105 shadow-lg relative overflow-hidden animate-earnings-bar ${
                       hasEarnings 
                         ? isWeekend 
-                          ? 'bg-gradient-to-t from-teal-600 via-teal-500 to-teal-300 hover:from-teal-500 hover:via-teal-400 hover:to-teal-200 shadow-teal-500/30' 
-                          : 'bg-gradient-to-t from-emerald-600 via-emerald-500 to-emerald-300 hover:from-emerald-500 hover:via-emerald-400 hover:to-emerald-200 shadow-emerald-500/30'
-                        : 'bg-slate-700/50 border-slate-600/30 border'
+                          ? 'bg-gradient-to-t from-teal-600/90 via-teal-500/80 to-teal-300/70 hover:from-teal-500 hover:via-teal-400 hover:to-teal-200 shadow-teal-500/40' 
+                          : 'bg-gradient-to-t from-emerald-600/90 via-emerald-500/80 to-emerald-300/70 hover:from-emerald-500 hover:via-emerald-400 hover:to-emerald-200 shadow-emerald-500/40'
+                        : 'bg-slate-700/30 border border-slate-600/20 hover:bg-slate-600/40'
                     }`}
                     style={{ 
-                      height: `${Math.max(height, hasEarnings ? 8 : 2)}%`,
-                      minHeight: hasEarnings ? '8px' : '2px'
+                      height: `${Math.max(height, hasEarnings ? 12 : 3)}%`,
+                      minHeight: hasEarnings ? '12px' : '3px',
+                      animationDelay: `${index * 80}ms`
                     }}
                     data-testid={`earnings-bar-${index}`}
-                  />
+                  >
+                    {/* Subtle shine effect for bars with earnings */}
+                    {hasEarnings && (
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform -skew-x-12" />
+                    )}
+                    
+                    {/* Amount display for significant earnings */}
+                    {hasEarnings && item.earnings >= maxEarnings * 0.3 && (
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <span className="text-[10px] md:text-xs font-bold text-white drop-shadow-lg">
+                          ${item.earnings.toFixed(0)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                   
-                  {/* Date label - improved mobile readability and proper sizing */}
-                  <div className={`text-[10px] md:text-sm mt-1 md:mt-2 transition-all duration-300 text-center leading-tight font-medium ${
+                  {/* Date label with better spacing and readability */}
+                  <div className={`mt-2 md:mt-3 transition-all duration-300 text-center leading-tight font-medium transform group-hover:scale-105 ${
                     timeframe === '7d' 
-                      ? 'text-slate-300' 
+                      ? 'text-slate-300 text-xs md:text-sm' 
                       : timeframe === '30d'
-                      ? 'text-slate-400'
-                      : 'text-slate-500 text-[9px] md:text-xs'
+                      ? 'text-slate-400 text-[10px] md:text-xs'
+                      : 'text-slate-500 text-[9px] md:text-[10px]'
                   }`}>
                     <span className="block whitespace-nowrap">
                       {item.name}
                     </span>
                   </div>
                   
-                  {/* Enhanced tooltip for desktop */}
+                  {/* Enhanced mobile-friendly tooltip */}
                   {hasEarnings && (
-                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-slate-900/95 backdrop-blur-sm text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20 shadow-xl border border-slate-700 hidden md:block">
+                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-3 px-3 py-2 bg-black/95 backdrop-blur text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none z-30 shadow-xl border border-emerald-500/30 whitespace-nowrap">
                       <div className="text-center space-y-0.5">
-                        <div className="font-semibold text-emerald-300">${item.earnings.toFixed(2)}</div>
-                        <div className="text-slate-300">{item.tips} tip{item.tips !== 1 ? 's' : ''}</div>
+                        <div className="font-bold text-emerald-300 text-sm">${item.earnings.toFixed(2)}</div>
+                        <div className="text-slate-200">{item.tips} tip{item.tips !== 1 ? 's' : ''}</div>
                         {item.avgTip > 0 && (
-                          <div className="text-slate-400">${item.avgTip.toFixed(2)} avg</div>
+                          <div className="text-slate-300">${item.avgTip.toFixed(2)} avg</div>
                         )}
-                        <div className="text-[10px] text-slate-500">{item.name}</div>
                       </div>
-                      {/* Tooltip arrow */}
-                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-2 h-2 bg-slate-900 border-r border-b border-slate-700 rotate-45"></div>
+                      {/* Enhanced tooltip arrow */}
+                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 -mt-px">
+                        <div className="w-2 h-2 bg-black/95 border-b border-r border-emerald-500/30 rotate-45"></div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -193,16 +202,46 @@ export function EarningsChart({ data, timeframe }: EarningsChartProps) {
         )}
       </div>
       
-      {/* Legend */}
+      {/* Enhanced Legend and Summary */}
       {summaryStats.hasData && (
-        <div className="mt-4 pt-4 border-t border-slate-700 flex items-center justify-center gap-4 text-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-gradient-to-t from-emerald-500 to-emerald-300 rounded"></div>
-            <span className="text-slate-300">Weekdays</span>
+        <div className="mt-6 pt-4 border-t border-emerald-500/20">
+          <div className="flex items-center justify-center gap-6 text-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 bg-gradient-to-t from-emerald-600/90 to-emerald-300/70 rounded-sm shadow-emerald-500/40 shadow-sm"></div>
+              <span className="text-slate-300 font-medium">Weekdays</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 bg-gradient-to-t from-teal-600/90 to-teal-300/70 rounded-sm shadow-teal-500/40 shadow-sm"></div>
+              <span className="text-slate-300 font-medium">Weekends</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-gradient-to-t from-teal-500 to-teal-300 rounded"></div>
-            <span className="text-slate-300">Weekends</span>
+          
+          {/* Quick Performance Stats */}
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 text-center">
+            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-2 md:p-3">
+              <div className="text-emerald-300 font-bold text-sm md:text-base">
+                {Math.max(...processedData.map(d => d.tips))}
+              </div>
+              <div className="text-slate-400 text-xs">Best Day Tips</div>
+            </div>
+            <div className="bg-teal-500/10 border border-teal-500/20 rounded-lg p-2 md:p-3">
+              <div className="text-teal-300 font-bold text-sm md:text-base">
+                ${Math.max(...processedData.map(d => d.earnings)).toFixed(0)}
+              </div>
+              <div className="text-slate-400 text-xs">Best Day Earnings</div>
+            </div>
+            <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-2 md:p-3">
+              <div className="text-cyan-300 font-bold text-sm md:text-base">
+                {processedData.filter(d => d.earnings > 0).length}
+              </div>
+              <div className="text-slate-400 text-xs">Active Days</div>
+            </div>
+            <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-2 md:p-3">
+              <div className="text-purple-300 font-bold text-sm md:text-base">
+                {summaryStats.trend > 0 ? '+' : ''}{summaryStats.trend.toFixed(0)}%
+              </div>
+              <div className="text-slate-400 text-xs">Trend</div>
+            </div>
           </div>
         </div>
       )}

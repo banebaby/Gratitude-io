@@ -218,6 +218,26 @@
   --ring: hsl(190, 65%, 55%);
 }
 
+/* Enhanced Earnings Chart Animations */
+@keyframes earnings-bar-enter {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-earnings-bar {
+  animation: earnings-bar-enter 0.8s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+  transform-origin: bottom;
+}
+
 @layer base {
   * {
     @apply border-border;
