@@ -463,7 +463,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       // Generate QR code
-      const qrCodeDataURL = await qrcode.toDataURL(secret.otpauth_url);
+      const qrCodeDataURL = await qrcode.toDataURL(secret.otpauth_url || '');
 
       res.json({
         secret: secret.base32,
@@ -536,7 +536,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Verify the token
       const verified = speakeasy.totp.verify({
-        secret: settings.twoFactorSecret,
+        secret: settings.twoFactorSecret || '',
         encoding: 'base32',
         token: token,
         window: 2
@@ -1021,7 +1021,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Send SMS notification if enabled and phone number provided
           if (userSettings?.smsNotifications && userSettings?.phoneNumber) {
             console.log(`Attempting to send SMS to ${userSettings.phoneNumber}: ${tipMessage}`);
-            await notificationService.sendSMS(userSettings.phoneNumber, tipMessage);
+            await notificationService.sendSMS({
+              to: userSettings.phoneNumber,
+              message: tipMessage
+            });
           }
           
           // Send email notification if enabled
@@ -1030,7 +1033,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (user?.email) {
               const emailSubject = 'New Tip Received - Gratitude.io';
               const emailBody = `You received a $${tipAmount.toFixed(2)} tip from ${tipperName}!\n\n${req.body.note ? `Message: ${req.body.note}\n\n` : ''}Login to your dashboard to view details and manage your tips.\n\nThank you for using Gratitude.io!`;
-              await notificationService.sendEmail(user.email, emailSubject, emailBody);
+              await notificationService.sendEmail({
+                to: user.email,
+                subject: emailSubject,
+                text: emailBody
+              });
             }
           }
         }
