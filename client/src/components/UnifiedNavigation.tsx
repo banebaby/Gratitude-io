@@ -19,7 +19,7 @@ interface NavigationItem {
 const navigationItems: NavigationItem[] = [
   { name: "Dashboard", href: "/", icon: BarChart3, requiresAuth: true },
   { name: "Analytics", href: "/analytics", icon: TrendingUp, requiresAuth: true },
-  { name: "QR Codes", href: "/qr-links", icon: QrCode, requiresAuth: true },
+  { name: "QR", href: "/qr-links", icon: QrCode, requiresAuth: true },
   { name: "Tips", href: "/approval", icon: CheckCircle, requiresAuth: true },
   { name: "Settings", href: "/account-settings", icon: Settings, requiresAuth: true },
 ];
@@ -97,7 +97,7 @@ export function UnifiedNavigation() {
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/15 via-transparent to-teal-500/15" />
           <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
           
-          <div className="relative px-4 py-3">
+          <div className="relative px-3 py-2">
             <div className="flex justify-around items-center">
               {visibleItems.map((item) => {
                 const isActive = location === item.href || (item.href !== '/' && location.startsWith(item.href));
@@ -105,22 +105,22 @@ export function UnifiedNavigation() {
                 return (
                   <Link key={item.name} href={item.href}>
                     <div className={cn(
-                      "flex flex-col items-center justify-center p-2 rounded-2xl transition-all duration-300 min-w-[60px]",
+                      "flex flex-col items-center justify-center p-1.5 rounded-xl transition-all duration-300 min-w-[50px]",
                       isActive 
                         ? "bg-emerald-500/25 border border-emerald-400/50 shadow-lg shadow-emerald-500/25" 
                         : "hover:bg-white/10 active:scale-95"
                     )}>
                       <div className={cn(
-                        "w-6 h-6 rounded-xl flex items-center justify-center mb-1 transition-all duration-300",
+                        "w-5 h-5 rounded-lg flex items-center justify-center mb-0.5 transition-all duration-300",
                         isActive ? "bg-gradient-to-br from-emerald-400/40 to-teal-400/40" : ""
                       )}>
                         <item.icon className={cn(
-                          "w-5 h-5 transition-all duration-300",
+                          "w-4 h-4 transition-all duration-300",
                           isActive ? "text-emerald-200" : "text-slate-300"
                         )} />
                       </div>
                       <span className={cn(
-                        "text-xs font-medium transition-all duration-300",
+                        "text-[10px] font-medium transition-all duration-300 whitespace-nowrap",
                         isActive ? "text-emerald-200" : "text-slate-400"
                       )}>
                         {item.name}
@@ -152,22 +152,22 @@ export function UnifiedNavigation() {
         
         <div className="relative h-full flex flex-col">
           {/* Header */}
-          <div className="p-4 border-b border-white/10">
+          <div className="p-3 border-b border-white/10">
             <div className="flex items-center justify-between">
               {!isCollapsed && (
-                <div className="flex items-center gap-3">
-                  <img src={logoImage} alt="Logo" className="w-8 h-8 rounded-lg" />
-                  <span className="text-white font-semibold text-lg">Gratitude.io</span>
+                <div className="flex items-center gap-2">
+                  <img src={logoImage} alt="Logo" className="w-6 h-6 rounded-lg" />
+                  <span className="text-white font-semibold text-base">Gratitude.io</span>
                 </div>
               )}
               <button
                 onClick={() => setIsCollapsed(!isCollapsed)}
-                className="p-2 rounded-lg hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
               >
                 {isCollapsed ? (
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                 ) : (
-                  <ChevronLeft className="w-4 h-4 text-slate-400" />
+                  <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
                 )}
               </button>
             </div>
@@ -175,52 +175,52 @@ export function UnifiedNavigation() {
 
           {/* Pro Badge */}
           {!isCollapsed && (
-            <div className="px-4 py-3">
+            <div className="px-3 py-2">
               <Badge 
                 className={cn(
-                  "w-full justify-center transition-all duration-300",
+                  "w-full justify-center transition-all duration-300 text-xs h-6",
                   isPro 
                     ? "bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border-yellow-400/40 text-yellow-300" 
                     : "bg-slate-500/20 border-slate-400/40 text-slate-300"
                 )}
               >
-                <Crown className="w-3 h-3 mr-1" />
+                <Crown className="w-2.5 h-2.5 mr-1" />
                 {isPro ? "Pro Plan" : "Free Plan"}
               </Badge>
             </div>
           )}
 
           {/* Navigation Items */}
-          <div className="flex-1 px-3 py-2 space-y-2">
+          <div className="flex-1 px-2 py-1 space-y-1">
             {visibleItems.map((item) => {
               const isActive = location === item.href || (item.href !== '/' && location.startsWith(item.href));
               
               return (
                 <Link key={item.name} href={item.href}>
                   <div className={cn(
-                    "flex items-center gap-3 p-3 rounded-xl transition-all duration-300 group relative overflow-hidden",
+                    "flex items-center gap-2 p-2 rounded-lg transition-all duration-300 group relative overflow-hidden",
                     isActive 
                       ? "bg-emerald-500/20 border border-emerald-400/30 shadow-lg shadow-emerald-500/20" 
                       : "hover:bg-white/10 hover:border-transparent border border-transparent"
                   )}>
                     {/* Active indicator */}
                     {isActive && (
-                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-to-b from-emerald-400 to-teal-400 rounded-r" />
+                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 bg-gradient-to-b from-emerald-400 to-teal-400 rounded-r" />
                     )}
                     
                     <div className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-300",
+                      "w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-300",
                       isActive ? "bg-gradient-to-br from-emerald-400/30 to-teal-400/30" : "group-hover:bg-white/10"
                     )}>
                       <item.icon className={cn(
-                        "w-5 h-5 transition-all duration-300",
+                        "w-4 h-4 transition-all duration-300",
                         isActive ? "text-emerald-300" : "text-slate-400 group-hover:text-slate-300"
                       )} />
                     </div>
                     
                     {!isCollapsed && (
                       <span className={cn(
-                        "font-medium transition-all duration-300",
+                        "font-medium text-sm transition-all duration-300",
                         isActive ? "text-emerald-300" : "text-slate-400 group-hover:text-slate-300"
                       )}>
                         {item.name}
@@ -233,17 +233,17 @@ export function UnifiedNavigation() {
           </div>
 
           {/* Footer */}
-          <div className="p-3 border-t border-white/10">
+          <div className="p-2 border-t border-white/10">
             <button
               onClick={handleLogout}
               className={cn(
-                "flex items-center gap-3 w-full p-3 rounded-xl transition-all duration-300 hover:bg-red-500/20 hover:border-red-400/30 border border-transparent",
+                "flex items-center gap-2 w-full p-2 rounded-lg transition-all duration-300 hover:bg-red-500/20 hover:border-red-400/30 border border-transparent",
                 isCollapsed ? "justify-center" : ""
               )}
             >
-              <LogOut className="w-5 h-5 text-slate-400 hover:text-red-300 transition-colors" />
+              <LogOut className="w-4 h-4 text-slate-400 hover:text-red-300 transition-colors" />
               {!isCollapsed && (
-                <span className="text-slate-400 hover:text-red-300 transition-colors font-medium">
+                <span className="text-slate-400 hover:text-red-300 transition-colors font-medium text-sm">
                   Logout
                 </span>
               )}
