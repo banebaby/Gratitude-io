@@ -9,11 +9,7 @@ interface ProfileHeaderProps {
 
 export function ProfileHeader({ profile }: ProfileHeaderProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="bg-slate-800/60 backdrop-blur-lg border border-slate-700/50 rounded-2xl p-6 shadow-xl"
-    >
+    <div className="bg-slate-800/60 backdrop-blur-lg border border-slate-700/50 rounded-2xl p-6 shadow-xl">
       <div className="flex items-center gap-4">
         {/* Avatar with verification badge */}
         <div className="relative">
@@ -27,14 +23,9 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
               {profile.displayName?.split(' ').map((n: string) => n[0]).join('') || 'SP'}
             </AvatarFallback>
           </Avatar>
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2 }}
-            className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 rounded-full border-2 border-slate-800 flex items-center justify-center"
-          >
+          <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 rounded-full border-2 border-slate-800 flex items-center justify-center">
             <CheckCircle className="w-2.5 h-2.5 text-white" />
-          </motion.div>
+          </div>
         </div>
         
         {/* Profile information */}
@@ -72,31 +63,27 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
             <div className="flex items-center gap-2 mt-3">
               <span className="text-xs text-slate-500">Leave a review:</span>
               {profile.googleReviewUrl && (
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <button
                   onClick={() => window.open(profile.googleReviewUrl, '_blank')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-600/30 hover:border-blue-500/50 rounded-lg text-xs text-blue-300 transition-all duration-200"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-600/30 hover:border-blue-500/50 rounded-lg text-xs text-blue-300 transition-all duration-200 hover:scale-105"
                 >
                   <Globe className="w-3 h-3" />
                   Google
-                </motion.button>
+                </button>
               )}
               {profile.yelpReviewUrl && (
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <button
                   onClick={() => window.open(profile.yelpReviewUrl, '_blank')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-600/30 hover:border-red-500/50 rounded-lg text-xs text-red-300 transition-all duration-200"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-600/30 hover:border-red-500/50 rounded-lg text-xs text-red-300 transition-all duration-200 hover:scale-105"
                 >
                   <StarIcon className="w-3 h-3 fill-current" />
                   Yelp
-                </motion.button>
+                </button>
               )}
             </div>
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

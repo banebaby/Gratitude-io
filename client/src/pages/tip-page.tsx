@@ -5,14 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft } from 'lucide-react';
 
 // Import new modular components
 import { ProgressIndicator } from '@/components/tip-page/ProgressIndicator';
 import { CompactHeader } from '@/components/tip-page/CompactHeader';
 import { ProfileHeader } from '@/components/tip-page/ProfileHeader';
-import { AmountSelector } from '@/components/tip-page/AmountSelector';
+import { StreamlinedAmountSelector } from '@/components/tip-page/StreamlinedAmountSelector';
 import { PaymentMethods } from '@/components/tip-page/PaymentMethods';
-import { ReviewStep } from '@/components/tip-page/ReviewStep';
+import { OptionalReview } from '@/components/tip-page/OptionalReview';
 import { SuccessScreen } from '@/components/tip-page/SuccessScreen';
 
 export default function TipPage() {
@@ -138,10 +140,11 @@ export default function TipPage() {
         break;
     }
     
-    // Go directly to review after payment method selection
-    setTimeout(() => {
-      setCurrentStep('review');
-    }, 1500);
+    // Submit the tip immediately and go to optional review step
+    setTimeout(async () => {
+      await handleSimpleRating(5); // Default 5-star rating
+      setCurrentStep('review'); // Show optional review step
+    }, 1000);
   };
 
   const handleSimpleRating = async (customerRating: number) => {
@@ -230,7 +233,7 @@ export default function TipPage() {
   }
 
   // Check if the current user owns this profile
-  const isOwner = isAuthenticated && user && profile && 'userId' in profile && user.id === profile.userId;
+  const isOwner = isAuthenticated && user && profile && profile.userId && user?.id === profile.userId;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">
@@ -261,7 +264,7 @@ export default function TipPage() {
               className="space-y-6"
             >
               <ProfileHeader profile={profile} />
-              <AmountSelector
+              <StreamlinedAmountSelector
                 onAmountSelect={handleAmountSelect}
                 predefinedAmounts={predefinedAmounts}
               />
@@ -298,13 +301,22 @@ export default function TipPage() {
           )}
 
           {currentStep === 'review' && (
-            <ReviewStep
-              profile={profile}
-              selectedAmount={selectedAmount}
-              selectedPayment={selectedPayment}
-              onSubmitRating={handleSimpleRating}
-              onBack={() => setCurrentStep('payment')}
-            />
+            <motion.div
+              key="review"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+            >
+              <OptionalReview
+                profile={profile}
+                onReviewSubmit={(rating, review) => {
+                  setRating(rating);
+                  setReview(review || '');
+                  setCurrentStep('success');
+                }}
+                onSkip={() => setCurrentStep('success')}
+              />
+            </motion.div>
           )}
 
           {currentStep === 'success' && (

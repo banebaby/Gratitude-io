@@ -40,29 +40,19 @@ export function AmountSelector({
       className="bg-slate-800/60 backdrop-blur-lg border border-slate-700/50 rounded-2xl p-6 shadow-xl"
     >
       <div className="text-center mb-6">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          className="flex items-center justify-center gap-2 mb-2"
-        >
+        <div className="flex items-center justify-center gap-2 mb-2">
           <DollarSign className="w-5 h-5 text-emerald-400" />
           <h2 className="text-xl font-bold text-white">Show Your Appreciation</h2>
-        </motion.div>
+        </div>
         <p className="text-slate-400 text-sm">Choose an amount that feels right</p>
       </div>
       
       {/* Interactive amount grid */}
       <div className="grid grid-cols-3 gap-3 mb-6">
         {predefinedAmounts.map((amount, index) => (
-          <motion.button
+          <button
             key={amount}
             onClick={() => handlePresetSelect(amount)}
-            whileHover={{ scale: 1.03, y: -2 }}
-            whileTap={{ scale: 0.97 }}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 + index * 0.05 }}
             className={cn(
               "relative bg-slate-700/80 hover:bg-emerald-600/90 border border-slate-600 hover:border-emerald-500 rounded-xl p-4 transition-all duration-300 group overflow-hidden",
               selectedAmount === amount && "bg-emerald-600 border-emerald-500 ring-2 ring-emerald-400/50"
@@ -76,26 +66,17 @@ export function AmountSelector({
                 ${amount}
               </div>
               {selectedAmount === amount && (
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  className="absolute top-0 right-0 -mt-1 -mr-1"
-                >
+                <div className="absolute top-0 right-0 -mt-1 -mr-1">
                   <CheckCircle className="w-4 h-4 text-emerald-300" />
-                </motion.div>
+                </div>
               )}
             </div>
-          </motion.button>
+          </button>
         ))}
       </div>
 
       {/* Custom amount input with inline editing */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="flex items-center gap-3"
-      >
+      <div className="flex items-center gap-3">
         <div className="flex-1">
           <Input
             type="number"
@@ -120,7 +101,7 @@ export function AmountSelector({
         >
           Continue
         </Button>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
