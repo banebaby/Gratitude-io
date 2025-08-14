@@ -27,14 +27,25 @@ export default function Dashboard() {
     retry: false,
   });
 
-  // Fetch analytics - use shared cache with analytics page
+  // Fetch analytics - force fresh data
   const { data: analytics, isLoading: analyticsLoading, refetch: refetchAnalytics } = useQuery({
     queryKey: ['/api/analytics'],
+    queryFn: async () => {
+      const res = await fetch('/api/analytics', {
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache'
+        }
+      });
+      if (!res.ok) throw new Error('Failed to fetch analytics');
+      return res.json();
+    },
     enabled: !!authUser,
     retry: false,
-    staleTime: 0, // Disable stale time to always get fresh data
-    refetchOnWindowFocus: true, // Refetch on focus to get updates
-    refetchInterval: 5000, // Auto-refresh every 5 seconds
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5000,
   });
 
   // Typing animation effect
