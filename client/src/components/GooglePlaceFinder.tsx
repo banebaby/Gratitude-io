@@ -121,7 +121,7 @@ export default function GooglePlaceFinder({ initialPlace, onSaved }: GooglePlace
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g., Gratitude Valet Dallas TX"
+              placeholder="e.g., Starbucks Downtown Dallas"
               className="bg-slate-700 border-slate-600 text-white placeholder:text-slate-400"
               onKeyDown={(e) => e.key === 'Enter' && search()}
             />
@@ -169,9 +169,7 @@ export default function GooglePlaceFinder({ initialPlace, onSaved }: GooglePlace
                       {place.address && (
                         <p className="text-sm text-slate-400 mt-1">{place.address}</p>
                       )}
-                      <Badge variant="outline" className="mt-2 text-xs border-slate-500 text-slate-300">
-                        Place ID: {place.placeId.slice(0, 20)}...
-                      </Badge>
+
                     </div>
                     <Button
                       onClick={() => save(place)}
@@ -203,20 +201,7 @@ export default function GooglePlaceFinder({ initialPlace, onSaved }: GooglePlace
                 {selected.address && (
                   <p className="text-slate-300 text-sm mt-1">{selected.address}</p>
                 )}
-                <div className="mt-3">
-                  <Button
-                    onClick={() => {
-                      const reviewUrl = `https://search.google.com/local/writereview?placeid=${encodeURIComponent(selected.placeId)}`;
-                      window.open(reviewUrl, '_blank');
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="border-emerald-500 text-emerald-400 hover:bg-emerald-500/10"
-                  >
-                    <ExternalLink className="w-4 h-4 mr-2" />
-                    Test Review Link
-                  </Button>
-                </div>
+
               </div>
             </div>
           </motion.div>
