@@ -133,8 +133,8 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Clean Performance Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-12">
+        {/* Clean Performance Metrics - Enhanced Mobile Layout */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 mb-12">
           
           {/* Total Earnings - Clean Hero */}
           <div className="sm:col-span-2 xl:col-span-1 group relative">
@@ -186,61 +186,65 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* QR Scans - Simple Pro Gate */}
-          <div className="group relative">
-            <div className="glass-smooth border border-orange-400/20 bg-gradient-to-br from-orange-900/30 to-orange-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-orange-400/40">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-orange-400/10 rounded-full -translate-y-10 translate-x-10" />
-              
-              <div className="relative">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center">
-                    <QrCode className="w-6 h-6 text-orange-300" />
-                  </div>
-                  {!isPro && (
-                    <div className="flex items-center gap-1 px-2 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
-                      <Crown className="w-3 h-3 text-amber-300" />
-                      <span className="text-xs font-medium text-amber-300">PRO</span>
-                    </div>
-                  )}
-                </div>
+          {/* Mobile: QR & Conversion Side-by-Side (Squared & Boxed Design) */}
+          <div className="sm:col-span-2 xl:col-span-2 grid grid-cols-2 gap-4">
+            
+            {/* QR Scans - Squared Card */}
+            <div className="group relative">
+              <div className="glass-smooth border border-orange-400/20 bg-gradient-to-br from-orange-900/30 to-orange-950/50 backdrop-blur-xl rounded-2xl p-4 sm:p-6 overflow-hidden transition-all duration-300 hover:border-orange-400/40 aspect-square sm:aspect-auto">
+                <div className="absolute top-0 right-0 w-16 h-16 bg-orange-400/10 rounded-full -translate-y-8 translate-x-8" />
                 
-                <div>
-                  <p className="text-sm font-medium text-orange-200/60 mb-1">QR Scans</p>
-                  <p className="text-2xl font-bold text-white tracking-tight">
-                    {isPro ? <AnimatedCounter value={stats.qrScans} /> : (
-                      <span className="text-orange-300/40">—</span>
+                <div className="relative h-full flex flex-col">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center">
+                      <QrCode className="w-5 h-5 sm:w-6 sm:h-6 text-orange-300" />
+                    </div>
+                    {!isPro && (
+                      <div className="flex items-center gap-1 px-1.5 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
+                        <Crown className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-300" />
+                        <span className="text-xs font-medium text-amber-300 hidden sm:inline">PRO</span>
+                      </div>
                     )}
-                  </p>
+                  </div>
+                  
+                  <div className="flex-1 flex flex-col justify-center">
+                    <p className="text-xs sm:text-sm font-medium text-orange-200/60 mb-1">QR Scans</p>
+                    <p className="text-lg sm:text-2xl font-bold text-white tracking-tight">
+                      {isPro ? <AnimatedCounter value={stats.qrScans} /> : (
+                        <span className="text-orange-300/40">—</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Conversion Rate - Simple Pro Gate */}
-          <div className="group relative">
-            <div className="glass-smooth border border-purple-400/20 bg-gradient-to-br from-purple-900/30 to-purple-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-purple-400/40">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-purple-400/10 rounded-full -translate-y-10 translate-x-10" />
-              
-              <div className="relative">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center">
-                    <BarChart3 className="w-6 h-6 text-purple-300" />
-                  </div>
-                  {!isPro && (
-                    <div className="flex items-center gap-1 px-2 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
-                      <Crown className="w-3 h-3 text-amber-300" />
-                      <span className="text-xs font-medium text-amber-300">PRO</span>
-                    </div>
-                  )}
-                </div>
+            {/* Conversion Rate - Squared Card */}
+            <div className="group relative">
+              <div className="glass-smooth border border-purple-400/20 bg-gradient-to-br from-purple-900/30 to-purple-950/50 backdrop-blur-xl rounded-2xl p-4 sm:p-6 overflow-hidden transition-all duration-300 hover:border-purple-400/40 aspect-square sm:aspect-auto">
+                <div className="absolute top-0 right-0 w-16 h-16 bg-purple-400/10 rounded-full -translate-y-8 translate-x-8" />
                 
-                <div>
-                  <p className="text-sm font-medium text-purple-200/60 mb-1">Conversion</p>
-                  <p className="text-2xl font-bold text-white tracking-tight">
-                    {isPro ? `${stats.conversionRate.toFixed(1)}%` : (
-                      <span className="text-purple-300/40">—</span>
+                <div className="relative h-full flex flex-col">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center">
+                      <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-purple-300" />
+                    </div>
+                    {!isPro && (
+                      <div className="flex items-center gap-1 px-1.5 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
+                        <Crown className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-300" />
+                        <span className="text-xs font-medium text-amber-300 hidden sm:inline">PRO</span>
+                      </div>
                     )}
-                  </p>
+                  </div>
+                  
+                  <div className="flex-1 flex flex-col justify-center">
+                    <p className="text-xs sm:text-sm font-medium text-purple-200/60 mb-1">Conversion</p>
+                    <p className="text-lg sm:text-2xl font-bold text-white tracking-tight">
+                      {isPro ? `${stats.conversionRate.toFixed(1)}%` : (
+                        <span className="text-purple-300/40">—</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

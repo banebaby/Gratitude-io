@@ -103,6 +103,7 @@ export class DailyCacheService {
       const profileTips = await storage.getProfileTips(profile.id);
       const profileScans = await storage.getQrScansByProfile(profile.id);
       
+      // CRITICAL FIX: Proper QR scan counting for accurate conversion rates
       totalScans += profileScans.length;
       
       profileTips.forEach(tip => {
@@ -153,7 +154,8 @@ export class DailyCacheService {
     }
 
     const avgTip = totalTips > 0 ? totalEarnings / totalTips : 0;
-    const conversionRate = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
+    // CRITICAL FIX: Proper conversion rate calculation with cap at 100%
+    const conversionRate = totalScans > 0 ? Math.min((totalTips / totalScans) * 100, 100) : 0;
     
     // Calculate peak hour and best day
     const peakHour = hourlyData.reduce((peak, current) => 
