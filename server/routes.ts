@@ -1393,6 +1393,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalQrScans += profileScans.length;
       }
       
+      // Add cache-control headers to prevent caching
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      });
+      
       res.json({
         ...analyticsData,
         qrScans: totalQrScans, // Actual QR scan count from database
@@ -1740,6 +1747,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Add cache-control headers to prevent caching
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      });
+      
       res.json(heatmapData);
     } catch (error) {
       console.error('Heatmap analytics error:', error);

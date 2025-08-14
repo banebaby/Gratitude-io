@@ -34,6 +34,13 @@ export default function Analytics() {
   // Performance monitoring
   const { getQueryStats } = usePerformanceMetrics();
 
+  // Force refetch analytics data on mount and window focus
+  useEffect(() => {
+    // Invalidate analytics cache on component mount
+    queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/analytics/heatmap'] });
+  }, []); // Run only once on mount
+
   // Optimized analytics query with advanced features
   const { 
     data: analyticsData, 
