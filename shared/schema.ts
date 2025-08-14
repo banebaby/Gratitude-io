@@ -350,6 +350,9 @@ export const dailyAnalyticsCache = pgTable("daily_analytics_cache", {
   conversionRate: decimal("conversion_rate", { precision: 5, scale: 2 }).default('0.00'),
   topHour: varchar("top_hour", { length: 10 }),
   topDay: varchar("top_day", { length: 10 }),
+  earningsData: text("earnings_data"), // JSON string for earnings timeline
+  methodData: text("method_data"), // JSON string for payment method breakdown
+  hourlyData: text("hourly_data"), // JSON string for hourly analytics
   isCurrentDay: boolean("is_current_day").default(true),
   lastUpdated: timestamp("last_updated").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),

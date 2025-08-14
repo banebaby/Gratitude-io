@@ -255,7 +255,7 @@ export class DailyCacheService {
         })
         .where(eq(dailyAnalyticsCache.userId, userId));
 
-      // Insert new cache entry
+      // Insert new cache entry with all required data
       await db.insert(dailyAnalyticsCache).values({
         userId,
         analyticsDate,
@@ -268,6 +268,9 @@ export class DailyCacheService {
         conversionRate: data.conversionRate.toString(),
         topHour: data.topHour,
         topDay: data.topDay,
+        earningsData: JSON.stringify(data.earningsData),
+        methodData: JSON.stringify(data.methodData),
+        hourlyData: JSON.stringify(data.hourlyData),
         isCurrentDay: true,
         lastUpdated: new Date(),
       });
@@ -283,9 +286,32 @@ export class DailyCacheService {
    * Format cached response with additional data
    */
   private async formatCachedResponse(cached: any, userId: string, timezone: string): Promise<DailyCacheData> {
-    // For cached responses, we still need to calculate earnings data and method breakdown
-    // These change frequently and are not worth caching due to complexity
-    const freshData = await this.calculateFreshAnalytics(userId, timezone);
+    // CRITICAL FIX: Don't recalculate fresh data for cached responses - use stored cache data only
+    // This was causing the race condition where fresh data would be overwritten by mixed cache/fresh
+    
+    // Parse cached earnings and method data if they exist
+    let earningsData = [];
+    let methodData = [
+      { method: 'Venmo', value: 0, percentage: 0 },
+      { method: 'Cash App', value: 0, percentage: 0 },
+      { method: 'Stripe', value: 0, percentage: 0 },
+      { method: 'Zelle', value: 0, percentage: 0 }
+    ];
+    let hourlyData = [];
+    
+    try {
+      if (cached.earningsData) {
+        earningsData = typeof cached.earningsData === 'string' ? JSON.parse(cached.earningsData) : cached.earningsData;
+      }
+      if (cached.methodData) {
+        methodData = typeof cached.methodData === 'string' ? JSON.parse(cached.methodData) : cached.methodData;
+      }
+      if (cached.hourlyData) {
+        hourlyData = typeof cached.hourlyData === 'string' ? JSON.parse(cached.hourlyData) : cached.hourlyData;
+      }
+    } catch (error) {
+      console.warn('Failed to parse cached data, using defaults:', error);
+    }
     
     return {
       totalEarnings: parseFloat(cached.totalEarnings),
@@ -296,9 +322,9 @@ export class DailyCacheService {
       conversionRate: parseFloat(cached.conversionRate),
       topHour: cached.topHour || 'No data',
       topDay: cached.topDay || 'No data',
-      earningsData: freshData.earningsData, // Always fresh for accurate charts
-      methodData: freshData.methodData,     // Always fresh for accurate breakdowns
-      hourlyData: freshData.hourlyData      // Always fresh for accurate patterns
+      earningsData,
+      methodData,
+      hourlyData
     };
   }
 
@@ -309,9 +335,10 @@ export class DailyCacheService {
     try {
       await db.delete(dailyAnalyticsCache)
         .where(eq(dailyAnalyticsCache.userId, userId));
-      console.log(`Analytics cache invalidated for user ${userId}`);
+      console.log(`[CACHE] Analytics cache invalidated for user ${userId}`);
     } catch (error) {
-      console.error('Cache invalidation error:', error);
+      console.error('[CACHE] Cache invalidation error:', error);
+      throw error; // Re-throw to ensure calling code knows invalidation failed
     }
   }
 
