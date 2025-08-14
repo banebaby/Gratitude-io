@@ -3,13 +3,13 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 interface ProgressIndicatorProps {
-  currentStep: 'select' | 'payment' | 'review' | 'success';
+  currentStep: 'select' | 'info' | 'payment' | 'success';
 }
 
 const steps = [
   { key: 'select', label: 'Amount', index: 0 },
-  { key: 'payment', label: 'Payment', index: 1 },
-  { key: 'review', label: 'Review', index: 2 },
+  { key: 'info', label: 'Details', index: 1 },
+  { key: 'payment', label: 'Payment', index: 2 },
   { key: 'success', label: 'Success', index: 3 }
 ];
 

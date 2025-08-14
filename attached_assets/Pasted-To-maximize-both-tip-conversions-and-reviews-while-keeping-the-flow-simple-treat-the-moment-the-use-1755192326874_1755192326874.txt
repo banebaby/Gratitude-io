@@ -1,0 +1,15 @@
+To maximize both tip conversions and reviews while keeping the flow simple, treat the moment the user selects a payment method as the “submission” and collect minimal information up front. Here’s a streamlined funnel:
+	1.	Tip amount & contact details
+	•	User selects a preset or custom amount as usual.
+	•	Immediately afterward, collect just the tipper’s name and either email or phone. Keep the form short and friendly—this step ensures you can tie the tip to a person without adding friction during payment.
+	2.	Choose payment method (and create tip record)
+	•	Display only the payment methods supported by the service professional (Venmo, Cash App, etc.).
+	•	When the user taps a payment option, first call your API to create the tip record with status “pending” and include: amount, selected payment method, tipper contact info and any internal rating value (you can omit the free‑text note since you’ll capture feedback via Google). Then open the external payment link. This aligns the metric‑tracking logic with the user’s action: the record is saved the moment they “submit” by choosing a payment method.
+	3.	Return & confirm
+	•	After payment, bring the user back to your site with a concise confirmation screen. Congratulate them on sending the tip and confirm the details (“$15 sent to KD”).
+	4.	Invite a Google review
+	•	On the same confirmation screen (or in a secondary modal), include one clear call to action: “Help others find great service – leave a review on Google.” Provide a single button linking to the worker’s Google review page and a secondary “Finish” button. Because the tip is already recorded, they can skip the review without losing the transaction.
+	5.	Optional quick rating
+	•	If you still want an internal star rating for analytics, ask for it on the confirmation screen as a simple 1‑5 star selector. No text field or explanation required, just a quick tap; submitting either posts the rating or, if skipped, moves on. This keeps friction low while capturing basic satisfaction data.
+
+This approach collects necessary contact info before payment, records the tip at the point of payment selection, and defers the external Google review prompt to the very end. It reduces the number of steps, eliminates the free‑text “experience” note, and should improve both tip completion and review conversion.

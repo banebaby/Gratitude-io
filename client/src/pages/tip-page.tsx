@@ -13,9 +13,9 @@ import { ProgressIndicator } from '@/components/tip-page/ProgressIndicator';
 import { CompactHeader } from '@/components/tip-page/CompactHeader';
 import { ProfileHeader } from '@/components/tip-page/ProfileHeader';
 import { StreamlinedAmountSelector } from '@/components/tip-page/StreamlinedAmountSelector';
+import { TipperInfo } from '@/components/tip-page/TipperInfo';
 import { PaymentMethods } from '@/components/tip-page/PaymentMethods';
-import { OptionalReview } from '@/components/tip-page/OptionalReview';
-import { SuccessScreen } from '@/components/tip-page/SuccessScreen';
+import { ConfirmationScreen } from '@/components/tip-page/ConfirmationScreen';
 
 export default function TipPage() {
   const [match, params] = useRoute('/u/:handle');
@@ -23,14 +23,13 @@ export default function TipPage() {
   const { toast } = useToast();
   const { user, isAuthenticated } = useAuth();
   
-  // Multi-step tip flow states
-  const [currentStep, setCurrentStep] = useState<'select' | 'payment' | 'review' | 'success'>('select');
+  // Streamlined tip flow states
+  const [currentStep, setCurrentStep] = useState<'select' | 'info' | 'payment' | 'success'>('select');
   const [selectedAmount, setSelectedAmount] = useState<number>(0);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [selectedPayment, setSelectedPayment] = useState<string>('');
+  const [tipperInfo, setTipperInfo] = useState<{name: string; contact: string; contactType: 'email' | 'phone'} | null>(null);
   const [rating, setRating] = useState<number>(5);
-  const [review, setReview] = useState<string>('');
-  const [tipperName, setTipperName] = useState<string>('');
   const [showProUpgrade, setShowProUpgrade] = useState<boolean>(false);
 
   
@@ -86,65 +85,99 @@ export default function TipPage() {
   const handleAmountSelect = (amount: number) => {
     setSelectedAmount(amount);
     setCustomAmount('');
-    setCurrentStep('payment');
+    setCurrentStep('info');
   };
 
   const handleCustomAmount = () => {
     const amount = parseFloat(customAmount);
     if (amount && amount > 0) {
       setSelectedAmount(amount);
-      setCurrentStep('payment');
+      setCurrentStep('info');
     }
+  };
+
+  const handleTipperInfo = (info: {name: string; contact: string; contactType: 'email' | 'phone'}) => {
+    setTipperInfo(info);
+    setCurrentStep('payment');
   };
 
   const handlePayment = async (method: string) => {
     setSelectedPayment(method);
     
-    let paymentUrl = '';
-    const amount = selectedAmount;
-    const note = `Tip for ${profile.displayName}`;
-    
-    switch (method) {
-      case 'venmo':
-        if (profile.venmoHandle) {
-          paymentUrl = `venmo://paycharge?txn=pay&recipients=${profile.venmoHandle}&amount=${amount}&note=${encodeURIComponent(note)}`;
-          // Fallback for web
-          if (!window.location.href.includes('venmo://')) {
+    try {
+      // First, create the tip record
+      const tipData = {
+        profileId: profile.id,
+        amount: selectedAmount,
+        paymentMethod: method,
+        tipperName: tipperInfo?.name,
+        tipperContact: tipperInfo?.contact,
+        tipperContactType: tipperInfo?.contactType,
+        rating: 5, // Default rating
+        status: 'pending',
+        verificationStatus: 'pending',
+        deviceInfo: { userAgent: navigator.userAgent },
+        sessionId: `session_${Date.now()}`
+      };
+
+      const response = await fetch('/api/tips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(tipData)
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create tip record');
+      }
+
+      // Then open payment app
+      let paymentUrl = '';
+      const amount = selectedAmount;
+      const note = `Tip for ${profile.displayName}`;
+      
+      switch (method) {
+        case 'venmo':
+          if (profile.venmoHandle) {
+            paymentUrl = `venmo://paycharge?txn=pay&recipients=${profile.venmoHandle}&amount=${amount}&note=${encodeURIComponent(note)}`;
             window.open(`https://venmo.com/u/${profile.venmoHandle}`, '_blank');
-          } else {
-            window.location.href = paymentUrl;
           }
-        }
-        break;
-      case 'cashapp':
-        if (profile.cashappHandle) {
-          paymentUrl = `https://cash.app/$${profile.cashappHandle}/${amount}`;
-          window.open(paymentUrl, '_blank');
-        }
-        break;
-      case 'zelle':
-        if (profile.zelleInfo) {
-          // Copy email to clipboard and show instructions
-          navigator.clipboard.writeText(profile.zelleInfo);
-          toast({
-            title: "Zelle Email Copied!",
-            description: `Send $${amount} to ${profile.zelleInfo} via your bank's Zelle`,
-          });
-        }
-        break;
-      case 'paypal':
-        if (profile.paypalEmail) {
-          paymentUrl = `https://paypal.me/${profile.paypalEmail.replace('@', '')}/${amount}`;
-          window.open(paymentUrl, '_blank');
-        }
-        break;
+          break;
+        case 'cashapp':
+          if (profile.cashappHandle) {
+            paymentUrl = `https://cash.app/$${profile.cashappHandle}/${amount}`;
+            window.open(paymentUrl, '_blank');
+          }
+          break;
+        case 'zelle':
+          if (profile.zelleInfo) {
+            navigator.clipboard.writeText(profile.zelleInfo);
+            toast({
+              title: "Zelle Email Copied!",
+              description: `Send $${amount} to ${profile.zelleInfo} via your bank's Zelle`,
+            });
+          }
+          break;
+        case 'paypal':
+          if (profile.paypalEmail) {
+            paymentUrl = `https://paypal.me/${profile.paypalEmail.replace('@', '')}/${amount}`;
+            window.open(paymentUrl, '_blank');
+          }
+          break;
+      }
+      
+      // Move to confirmation screen
+      setTimeout(() => {
+        setCurrentStep('success');
+      }, 800);
+      
+    } catch (error) {
+      console.error('Payment error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to process tip. Please try again.",
+        variant: "destructive"
+      });
     }
-    
-    // Submit the tip immediately and go to optional review step
-    setTimeout(async () => {
-      await handleSimpleRating(5); // Default 5-star rating
-      setCurrentStep('review'); // Show optional review step
-    }, 1000);
   };
 
   const handleSimpleRating = async (customerRating: number) => {
@@ -233,7 +266,7 @@ export default function TipPage() {
   }
 
   // Check if the current user owns this profile
-  const isOwner = isAuthenticated && user && profile && profile.userId && user?.id === profile.userId;
+  const isOwner = isAuthenticated && user && profile && profile.userId && user.id === profile.userId;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">
@@ -243,9 +276,9 @@ export default function TipPage() {
         isAuthenticated={isAuthenticated}
         onNavigate={setLocation}
         onBack={() => {
-          if (currentStep === 'payment') setCurrentStep('select');
-          else if (currentStep === 'review') setCurrentStep('payment');
-          else if (currentStep === 'success') setCurrentStep('review');
+          if (currentStep === 'info') setCurrentStep('select');
+          else if (currentStep === 'payment') setCurrentStep('info');
+          else if (currentStep === 'success') setCurrentStep('payment');
         }}
         showBackButton={currentStep !== 'select'}
       />
@@ -267,6 +300,21 @@ export default function TipPage() {
               <StreamlinedAmountSelector
                 onAmountSelect={handleAmountSelect}
                 predefinedAmounts={predefinedAmounts}
+              />
+            </motion.div>
+          )}
+
+          {currentStep === 'info' && (
+            <motion.div
+              key="info"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+            >
+              <TipperInfo
+                selectedAmount={selectedAmount}
+                onInfoSubmit={handleTipperInfo}
+                onBack={() => setCurrentStep('select')}
               />
             </motion.div>
           )}
@@ -300,32 +348,29 @@ export default function TipPage() {
             </motion.div>
           )}
 
-          {currentStep === 'review' && (
+          {currentStep === 'success' && (
             <motion.div
-              key="review"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
+              key="success"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
             >
-              <OptionalReview
+              <ConfirmationScreen
                 profile={profile}
-                onReviewSubmit={(rating, review) => {
-                  setRating(rating);
-                  setReview(review || '');
-                  setCurrentStep('success');
+                amount={selectedAmount}
+                tipperName={tipperInfo?.name || 'Anonymous'}
+                onGoogleReview={() => {
+                  if (profile.googleReviewUrl) {
+                    window.open(profile.googleReviewUrl, '_blank');
+                  }
                 }}
-                onSkip={() => setCurrentStep('success')}
+                onQuickRating={(rating) => {
+                  setRating(rating);
+                  // Optionally send rating to backend
+                }}
+                onFinish={() => setLocation('/')}
               />
             </motion.div>
-          )}
-
-          {currentStep === 'success' && (
-            <SuccessScreen
-              profile={profile}
-              selectedAmount={selectedAmount}
-              selectedPayment={selectedPayment}
-              onHome={() => setLocation('/')}
-            />
           )}
         
         {/* Upgrade Call-to-Action for non-owners */}
