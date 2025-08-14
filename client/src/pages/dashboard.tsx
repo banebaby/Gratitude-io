@@ -78,46 +78,39 @@ export default function Dashboard() {
       {/* Main Content */}
       <div className="relative max-w-4xl mx-auto px-3 md:px-4 py-6 md:py-8">
         
-        {/* Welcome Section */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-white to-emerald-100 bg-clip-text text-transparent mb-2">
+        {/* Welcome Section - Refined */}
+        <div className="mb-12">
+          <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-white via-emerald-50 to-white bg-clip-text text-transparent mb-3 tracking-tight">
             Welcome back, {(authUser as any)?.firstName}
           </h1>
-          <p className="text-gray-300">
+          <p className="text-xl text-emerald-100/70 font-medium">
             {isPro 
-              ? "Professional tip management with advanced analytics" 
-              : "Manage your tips and earnings"}
+              ? "Professional analytics and advanced insights" 
+              : "Streamlined tip management and earnings tracking"}
           </p>
         </div>
 
-        {/* Sophisticated Performance Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 md:gap-8 mb-12 md:mb-14">
+        {/* Clean Performance Metrics */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-12">
           
-          {/* Total Earnings - Premium Hero Card */}
+          {/* Total Earnings - Clean Hero */}
           <div className="sm:col-span-2 xl:col-span-1 group relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/20 via-emerald-600/10 to-teal-500/20 rounded-3xl blur-xl transition-all duration-700 group-hover:blur-2xl" />
-            <div className="relative glass-smooth border border-emerald-400/30 bg-gradient-to-br from-emerald-950/50 via-emerald-900/30 to-teal-950/50 backdrop-blur-2xl rounded-3xl p-8 md:p-10 overflow-hidden transition-all duration-500 group-hover:border-emerald-400/50">
-              {/* Elegant background elements */}
-              <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-emerald-300/8 via-transparent to-transparent rounded-full -translate-y-20 translate-x-20" />
-              <div className="absolute bottom-0 left-0 w-32 h-32 bg-gradient-to-tr from-teal-300/6 via-transparent to-transparent rounded-full translate-y-16 -translate-x-16" />
+            <div className="glass-smooth border border-emerald-400/20 bg-gradient-to-br from-emerald-900/30 to-emerald-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-emerald-400/40">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-400/10 rounded-full -translate-y-12 translate-x-12" />
               
-              <div className="relative space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-2xl blur-lg opacity-40" />
-                    <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/40 via-emerald-600/30 to-teal-500/40 border border-emerald-300/30 flex items-center justify-center backdrop-blur-sm">
-                      <DollarSign className="w-8 h-8 text-emerald-100" />
-                    </div>
+              <div className="relative">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
+                    <DollarSign className="w-6 h-6 text-emerald-300" />
                   </div>
-                  <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-400/30">
-                    <TrendingUp className="w-3 h-3 text-emerald-300" />
-                    <span className="text-xs font-semibold text-emerald-200 uppercase tracking-wider">Lifetime</span>
-                  </div>
+                  <span className="text-xs font-medium text-emerald-300 px-2 py-1 bg-emerald-500/20 rounded-full border border-emerald-400/30">
+                    LIFETIME
+                  </span>
                 </div>
                 
-                <div className="space-y-3">
-                  <p className="text-sm font-semibold text-emerald-200/80 uppercase tracking-wider">Total Earnings</p>
-                  <p className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-white via-emerald-100 to-teal-100 bg-clip-text text-transparent">
+                <div>
+                  <p className="text-sm font-medium text-emerald-200/60 mb-1">Total Earnings</p>
+                  <p className="text-3xl font-bold text-white tracking-tight">
                     <AnimatedCurrency amount={stats.totalEarnings} />
                   </p>
                 </div>
@@ -125,28 +118,24 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Today's Tips - Elegant Card */}
+          {/* Today's Tips */}
           <div className="group relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-teal-500/15 to-cyan-500/15 rounded-3xl blur-lg transition-all duration-700 group-hover:blur-xl" />
-            <div className="relative glass-smooth border border-teal-400/30 bg-gradient-to-br from-teal-950/40 via-cyan-900/30 to-teal-950/40 backdrop-blur-2xl rounded-3xl p-6 md:p-8 overflow-hidden transition-all duration-500 group-hover:border-teal-400/50">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-teal-300/8 via-transparent to-transparent rounded-full -translate-y-16 translate-x-16" />
+            <div className="glass-smooth border border-teal-400/20 bg-gradient-to-br from-teal-900/30 to-teal-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-teal-400/40">
+              <div className="absolute top-0 right-0 w-20 h-20 bg-teal-400/10 rounded-full -translate-y-10 translate-x-10" />
               
-              <div className="relative space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-teal-400 to-cyan-400 rounded-xl blur-md opacity-30" />
-                    <div className="relative w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500/40 to-cyan-500/40 border border-teal-300/30 flex items-center justify-center">
-                      <Star className="w-6 h-6 text-teal-200" />
-                    </div>
+              <div className="relative">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center">
+                    <Star className="w-6 h-6 text-teal-300" />
                   </div>
-                  <div className="px-2 py-1 rounded-full bg-gradient-to-r from-teal-500/25 to-cyan-500/25 border border-teal-400/30">
-                    <span className="text-xs font-semibold text-teal-200 uppercase tracking-wider">Today</span>
-                  </div>
+                  <span className="text-xs font-medium text-teal-300 px-2 py-1 bg-teal-500/20 rounded-full border border-teal-400/30">
+                    TODAY
+                  </span>
                 </div>
                 
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-teal-200/80 uppercase tracking-wider">Today's Tips</p>
-                  <p className="text-2xl md:text-3xl font-bold text-white">
+                <div>
+                  <p className="text-sm font-medium text-teal-200/60 mb-1">Today's Tips</p>
+                  <p className="text-2xl font-bold text-white tracking-tight">
                     <AnimatedCurrency amount={stats.todayEarnings} />
                   </p>
                 </div>
@@ -154,90 +143,62 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* QR Scans - Pro Gated Beauty */}
+          {/* QR Scans - Simple Pro Gate */}
           <div className="group relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-orange-500/15 to-amber-500/15 rounded-3xl blur-lg transition-all duration-700 group-hover:blur-xl" />
-            <div className="relative glass-smooth border border-orange-400/30 bg-gradient-to-br from-orange-950/40 via-amber-900/30 to-orange-950/40 backdrop-blur-2xl rounded-3xl p-6 md:p-8 overflow-hidden transition-all duration-500 group-hover:border-orange-400/50">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-orange-300/8 via-transparent to-transparent rounded-full -translate-y-16 translate-x-16" />
+            <div className="glass-smooth border border-orange-400/20 bg-gradient-to-br from-orange-900/30 to-orange-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-orange-400/40">
+              <div className="absolute top-0 right-0 w-20 h-20 bg-orange-400/10 rounded-full -translate-y-10 translate-x-10" />
               
-              <div className="relative space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-orange-400 to-amber-400 rounded-xl blur-md opacity-30" />
-                    <div className="relative w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500/40 to-amber-500/40 border border-orange-300/30 flex items-center justify-center">
-                      <QrCode className="w-6 h-6 text-orange-200" />
+              <div className="relative">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center">
+                    <QrCode className="w-6 h-6 text-orange-300" />
+                  </div>
+                  {!isPro && (
+                    <div className="flex items-center gap-1 px-2 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
+                      <Crown className="w-3 h-3 text-amber-300" />
+                      <span className="text-xs font-medium text-amber-300">PRO</span>
                     </div>
-                  </div>
-                  <div className="px-2 py-1 rounded-full bg-gradient-to-r from-orange-500/25 to-amber-500/25 border border-orange-400/30">
-                    <span className="text-xs font-semibold text-orange-200 uppercase tracking-wider">Scans</span>
-                  </div>
+                  )}
                 </div>
                 
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-orange-200/80 uppercase tracking-wider">QR Scans</p>
-                  <p className="text-2xl md:text-3xl font-bold text-white">
-                    {isPro ? <AnimatedCounter value={stats.qrScans} /> : '• • •'}
+                <div>
+                  <p className="text-sm font-medium text-orange-200/60 mb-1">QR Scans</p>
+                  <p className="text-2xl font-bold text-white tracking-tight">
+                    {isPro ? <AnimatedCounter value={stats.qrScans} /> : (
+                      <span className="text-orange-300/40">—</span>
+                    )}
                   </p>
                 </div>
-                
-                {!isPro && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/40 via-black/30 to-black/40 backdrop-blur-md rounded-3xl transition-all duration-500">
-                    <div className="text-center p-4">
-                      <div className="relative mb-3">
-                        <div className="absolute inset-0 bg-gradient-to-r from-amber-400 to-yellow-400 rounded-xl blur-lg opacity-50" />
-                        <div className="relative w-12 h-12 bg-gradient-to-br from-amber-500/40 to-yellow-500/40 border border-amber-400/50 rounded-xl flex items-center justify-center mx-auto">
-                          <Crown className="w-6 h-6 text-amber-200" />
-                        </div>
-                      </div>
-                      <p className="text-sm font-semibold text-amber-200 uppercase tracking-wider">Pro Feature</p>
-                      <p className="text-xs text-amber-300/80 mt-1">Upgrade to unlock</p>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </div>
 
-          {/* Conversion Rate - Pro Gated Beauty */}
+          {/* Conversion Rate - Simple Pro Gate */}
           <div className="group relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/15 to-pink-500/15 rounded-3xl blur-lg transition-all duration-700 group-hover:blur-xl" />
-            <div className="relative glass-smooth border border-purple-400/30 bg-gradient-to-br from-purple-950/40 via-pink-900/30 to-purple-950/40 backdrop-blur-2xl rounded-3xl p-6 md:p-8 overflow-hidden transition-all duration-500 group-hover:border-purple-400/50">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-purple-300/8 via-transparent to-transparent rounded-full -translate-y-16 translate-x-16" />
+            <div className="glass-smooth border border-purple-400/20 bg-gradient-to-br from-purple-900/30 to-purple-950/50 backdrop-blur-xl rounded-2xl p-6 overflow-hidden transition-all duration-300 hover:border-purple-400/40">
+              <div className="absolute top-0 right-0 w-20 h-20 bg-purple-400/10 rounded-full -translate-y-10 translate-x-10" />
               
-              <div className="relative space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400 rounded-xl blur-md opacity-30" />
-                    <div className="relative w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500/40 to-pink-500/40 border border-purple-300/30 flex items-center justify-center">
-                      <BarChart3 className="w-6 h-6 text-purple-200" />
+              <div className="relative">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center">
+                    <BarChart3 className="w-6 h-6 text-purple-300" />
+                  </div>
+                  {!isPro && (
+                    <div className="flex items-center gap-1 px-2 py-1 bg-amber-500/20 rounded-full border border-amber-400/40">
+                      <Crown className="w-3 h-3 text-amber-300" />
+                      <span className="text-xs font-medium text-amber-300">PRO</span>
                     </div>
-                  </div>
-                  <div className="px-2 py-1 rounded-full bg-gradient-to-r from-purple-500/25 to-pink-500/25 border border-purple-400/30">
-                    <span className="text-xs font-semibold text-purple-200 uppercase tracking-wider">Rate</span>
-                  </div>
+                  )}
                 </div>
                 
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-purple-200/80 uppercase tracking-wider">Conversion</p>
-                  <p className="text-2xl md:text-3xl font-bold text-white">
-                    {isPro ? `${stats.conversionRate.toFixed(1)}%` : '• • •'}
+                <div>
+                  <p className="text-sm font-medium text-purple-200/60 mb-1">Conversion</p>
+                  <p className="text-2xl font-bold text-white tracking-tight">
+                    {isPro ? `${stats.conversionRate.toFixed(1)}%` : (
+                      <span className="text-purple-300/40">—</span>
+                    )}
                   </p>
                 </div>
-                
-                {!isPro && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black/40 via-black/30 to-black/40 backdrop-blur-md rounded-3xl transition-all duration-500">
-                    <div className="text-center p-4">
-                      <div className="relative mb-3">
-                        <div className="absolute inset-0 bg-gradient-to-r from-amber-400 to-yellow-400 rounded-xl blur-lg opacity-50" />
-                        <div className="relative w-12 h-12 bg-gradient-to-br from-amber-500/40 to-yellow-500/40 border border-amber-400/50 rounded-xl flex items-center justify-center mx-auto">
-                          <Crown className="w-6 h-6 text-amber-200" />
-                        </div>
-                      </div>
-                      <p className="text-sm font-semibold text-amber-200 uppercase tracking-wider">Pro Feature</p>
-                      <p className="text-xs text-amber-300/80 mt-1">Upgrade to unlock</p>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </div>
