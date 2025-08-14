@@ -45,7 +45,7 @@ export default function Dashboard() {
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: 5000,
+    refetchInterval: 1000, // Fastest refresh every 1 second
   });
 
   // Typing animation effect

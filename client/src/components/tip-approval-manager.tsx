@@ -89,13 +89,13 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   const { data: tips = [], isLoading: tipsLoading } = useQuery<Tip[]>({
     queryKey: ['/api/tips/approval', profileHandle],
     enabled: !!profileHandle,
-    refetchInterval: 3000, // Live updates every 3 seconds
+    refetchInterval: 1000, // Fastest refresh every 1 second
   });
 
   const { data: stats, isLoading: statsLoading } = useQuery<ApprovalStats>({
     queryKey: ['/api/tips/approval/stats', profileHandle],
     enabled: !!profileHandle,
-    refetchInterval: 3000, // Live updates every 3 seconds
+    refetchInterval: 1000, // Fastest refresh every 1 second
   });
 
   // Unified tip action mutation - combines approval and verification
@@ -383,8 +383,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   ) : null}
 
-                  {/* Action buttons - Show for all pending tips and add reminder if contact info exists */}
-                  {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                  {/* Action buttons - Show for ALL pending tips regardless of status */}
+                  {tip.verificationStatus === 'pending' && (
                     <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
                       <Button
                         size="sm"
