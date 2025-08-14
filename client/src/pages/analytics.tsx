@@ -498,25 +498,15 @@ export default function Analytics() {
               </Card>
             )}
 
-            {/* Quick Insights */}
+            {/* Peak Performance Only */}
             <Card className="p-6">
               <h3 className="font-semibold mb-4 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5" />
-                Quick Insights
+                Peak Performance
               </h3>
               <div className="space-y-4 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Best day</span>
-                  <span className="font-medium" data-testid="text-best-day">{quickInsights.bestDay}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Avg per day</span>
-                  <span className="font-medium" data-testid="text-avg-per-day">
-                    ${quickInsights.avgPerDay.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Peak hour</span>
+                  <span className="text-gray-600 dark:text-gray-400">Peak performance evening</span>
                   <span className="font-medium" data-testid="text-peak-hour">
                     {quickInsights.peakHour}
                   </span>

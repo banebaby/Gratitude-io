@@ -1248,7 +1248,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const bestDayNum = Object.keys(dailyData).reduce((bestDay, currentDay) => 
         dailyData[parseInt(currentDay)].earnings > (dailyData[parseInt(bestDay)]?.earnings || 0) ? currentDay : bestDay, '0');
       
-      const topHour = peakHour.earnings > 0 ? peakHour.hour : '8 PM';
+      // Format peak hour properly to 12-hour format
+      const formatHour = (hourStr: string) => {
+        const hour = parseInt(hourStr.split(':')[0]);
+        if (hour === 0) return '12 AM';
+        if (hour === 12) return '12 PM';
+        if (hour < 12) return `${hour} AM`;
+        return `${hour - 12} PM`;
+      };
+      
+      const topHour = peakHour.earnings > 0 ? formatHour(peakHour.hour) : '8 PM';
       const topDay = dailyData[parseInt(bestDayNum)]?.earnings > 0 ? dayNames[parseInt(bestDayNum)] : 'Friday';
 
       // Generate earnings timeline (last 30 days for better insights)

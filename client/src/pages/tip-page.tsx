@@ -61,16 +61,25 @@ export default function TipPage() {
 
 
   useEffect(() => {
-    // Track page view analytics
+    // Track page view analytics only for unique QR scan sessions
     if (profile) {
-      fetch('/api/analytics/page-view', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          profileId: profile.id,
-          timestamp: new Date().toISOString()
-        })
-      }).catch(() => {}); // Silent fail for analytics
+      const sessionKey = `qr-session-${profile.id}`;
+      const hasTrackedSession = sessionStorage.getItem(sessionKey);
+      
+      // Only track if this is a fresh QR scan session (not a page refresh)
+      if (!hasTrackedSession) {
+        fetch('/api/analytics/page-view', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            profileId: profile.id,
+            timestamp: new Date().toISOString()
+          })
+        }).catch(() => {}); // Silent fail for analytics
+        
+        // Mark this session as tracked (survives page refresh, cleared on browser tab close)
+        sessionStorage.setItem(sessionKey, new Date().toISOString());
+      }
     }
   }, [profile]);
 
@@ -165,8 +174,9 @@ export default function TipPage() {
       const createdTip = await response.json();
       
       // CRITICAL: Clear QR scan session tracking after tip creation
-      if (localStorage.getItem('qr-scan-session')) {
-        localStorage.removeItem('qr-scan-session');
+      const sessionKey = `qr-session-${profile.id}`;
+      if (sessionStorage.getItem(sessionKey)) {
+        sessionStorage.removeItem(sessionKey);
       }
       
       setCurrentStep('success');
