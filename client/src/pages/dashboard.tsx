@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { 
-  DollarSign, TrendingUp, QrCode, BarChart3, Star, Copy, Check, Crown, ExternalLink
+  DollarSign, TrendingUp, QrCode, BarChart3, Star, Copy, Check, Crown, ExternalLink, Settings
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -128,12 +128,12 @@ export default function Dashboard() {
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-orange-100">QR Scans</p>
-              <p className={`text-2xl font-bold text-white ${!isPro ? 'blur-sm' : ''}`}>
-                <AnimatedCounter value={stats.qrScans} />
+              <p className="text-2xl font-bold text-white">
+                {isPro ? <AnimatedCounter value={stats.qrScans} /> : '• • •'}
               </p>
             </div>
             {!isPro && (
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center justify-center bg-black/10 backdrop-blur-sm rounded-lg">
                 <div className="text-center text-orange-300">
                   <Crown className="w-5 h-5 mx-auto mb-1" />
                   <div className="text-xs font-medium">Pro Only</div>
@@ -150,12 +150,12 @@ export default function Dashboard() {
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-purple-100">Conversion</p>
-              <p className={`text-2xl font-bold text-white ${!isPro ? 'blur-sm' : ''}`}>
-                {stats.conversionRate.toFixed(1)}%
+              <p className="text-2xl font-bold text-white">
+                {isPro ? `${stats.conversionRate.toFixed(1)}%` : '• • •'}
               </p>
             </div>
             {!isPro && (
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center justify-center bg-black/10 backdrop-blur-sm rounded-lg">
                 <div className="text-center text-purple-300">
                   <Crown className="w-5 h-5 mx-auto mb-1" />
                   <div className="text-xs font-medium">Pro Only</div>
@@ -203,31 +203,46 @@ export default function Dashboard() {
           </div>
 
           {/* Quick Management */}
-          <div className="glass-smooth border border-white/10 bg-black/20 backdrop-blur-xl p-4 md:p-5">
-            <h3 className="text-xl font-semibold text-white mb-4">Quick Management</h3>
-            <div className="space-y-3">
+          <div className="glass-smooth border border-white/10 bg-black/20 backdrop-blur-xl p-4 md:p-6">
+            <h3 className="text-xl font-semibold text-white mb-6">Quick Management</h3>
+            <div className="space-y-4">
               
               <Link href="/approval">
-                <button className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 rounded-lg hover:from-emerald-500/20 hover:to-teal-500/20 transition-all">
-                  <span className="text-white font-medium">Tip Management</span>
-                  <ExternalLink className="w-4 h-4 text-gray-400" />
+                <button className="group w-full flex items-center justify-between p-4 bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/30 rounded-xl hover:from-emerald-500/25 hover:to-teal-500/25 hover:border-emerald-400/50 transition-all duration-300 hover:shadow-lg hover:shadow-emerald-500/10 hover:scale-[1.02]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500/30 to-teal-500/30 flex items-center justify-center group-hover:from-emerald-400/40 group-hover:to-teal-400/40 transition-all">
+                      <BarChart3 className="w-5 h-5 text-emerald-300" />
+                    </div>
+                    <span className="text-white font-medium text-lg">Tip Management</span>
+                  </div>
+                  <ExternalLink className="w-5 h-5 text-gray-400 group-hover:text-emerald-300 transition-colors" />
                 </button>
               </Link>
               
               <Link href="/analytics">
-                <button className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-lg hover:from-purple-500/20 hover:to-pink-500/20 transition-all">
-                  <div className="flex items-center gap-2">
-                    <span className="text-white font-medium">Analytics</span>
-                    {!isPro && <Crown className="w-4 h-4 text-amber-400" />}
+                <button className="group w-full flex items-center justify-between p-4 bg-gradient-to-r from-purple-500/15 to-pink-500/15 border border-purple-500/30 rounded-xl hover:from-purple-500/25 hover:to-pink-500/25 hover:border-purple-400/50 transition-all duration-300 hover:shadow-lg hover:shadow-purple-500/10 hover:scale-[1.02]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center group-hover:from-purple-400/40 group-hover:to-pink-400/40 transition-all">
+                      <TrendingUp className="w-5 h-5 text-purple-300" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-white font-medium text-lg">Analytics</span>
+                      {!isPro && <Crown className="w-4 h-4 text-amber-400" />}
+                    </div>
                   </div>
-                  <ExternalLink className="w-4 h-4 text-gray-400" />
+                  <ExternalLink className="w-5 h-5 text-gray-400 group-hover:text-purple-300 transition-colors" />
                 </button>
               </Link>
               
               <Link href="/account-settings">
-                <button className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-slate-500/10 to-gray-500/10 border border-slate-500/20 rounded-lg hover:from-slate-500/20 hover:to-gray-500/20 transition-all">
-                  <span className="text-white font-medium">Account Settings</span>
-                  <ExternalLink className="w-4 h-4 text-gray-400" />
+                <button className="group w-full flex items-center justify-between p-4 bg-gradient-to-r from-slate-500/15 to-gray-500/15 border border-slate-500/30 rounded-xl hover:from-slate-500/25 hover:to-gray-500/25 hover:border-slate-400/50 transition-all duration-300 hover:shadow-lg hover:shadow-slate-500/10 hover:scale-[1.02]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-slate-500/30 to-gray-500/30 flex items-center justify-center group-hover:from-slate-400/40 group-hover:to-gray-400/40 transition-all">
+                      <Settings className="w-5 h-5 text-slate-300" />
+                    </div>
+                    <span className="text-white font-medium text-lg">Account Settings</span>
+                  </div>
+                  <ExternalLink className="w-5 h-5 text-gray-400 group-hover:text-slate-300 transition-colors" />
                 </button>
               </Link>
             </div>

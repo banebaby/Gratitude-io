@@ -1042,6 +1042,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get recent tips for profile with pagination (production-ready for 1000+ users)
+  app.get('/api/tips/recent/:profileHandle/:page/:limit', async (req, res) => {
+    try {
+      const { profileHandle, page, limit } = req.params;
+      const pageNum = parseInt(page) || 1;
+      const limitNum = parseInt(limit) || 5;
+      
+      // Validate parameters for production safety
+      if (pageNum < 1 || limitNum < 1 || limitNum > 50) {
+        return res.status(400).json({ error: 'Invalid pagination parameters' });
+      }
+      
+      // Get profile by handle
+      const profile = await storage.getProfileByHandle(profileHandle);
+      if (!profile) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      const paginatedTips = await storage.getRecentTipsPaginated(profile.id, pageNum, limitNum);
+      res.json(paginatedTips);
+    } catch (error) {
+      console.error('Paginated recent tips fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch recent tips' });
+    }
+  });
+
   // Get tip statistics
   app.get('/api/profiles/:profileId/stats', isAuthenticated, async (req, res) => {
     try {

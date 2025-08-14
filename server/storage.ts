@@ -30,6 +30,15 @@ export interface IStorage {
   // Tip operations
   createTip(tip: InsertTip): Promise<Tip>;
   getTipsByProfile(profileId: string): Promise<Tip[]>;
+  getRecentTips(profileId: string, limit?: number): Promise<Tip[]>;
+  getRecentTipsPaginated(profileId: string, page?: number, limit?: number): Promise<{
+    tips: Tip[];
+    totalCount: number;
+    totalPages: number;
+    currentPage: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  }>;
   getTipStats(profileId: string): Promise<{
     totalEarnings: number;
     totalTips: number;
@@ -323,7 +332,47 @@ export class MemoryStorage implements IStorage {
 
   async getTipsByProfile(profileId: string): Promise<Tip[]> {
     const tips = Array.from(this.tips.values()).filter(tip => tip.profileId === profileId);
-    return tips.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return tips.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getRecentTips(profileId: string, limit = 3): Promise<Tip[]> {
+    const tips = Array.from(this.tips.values()).filter(tip => 
+      tip.profileId === profileId && 
+      tip.status !== 'deleted' &&
+      (tip.status === 'approved' || tip.status === 'completed')
+    );
+    return tips.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)).slice(0, limit);
+  }
+
+  async getRecentTipsPaginated(profileId: string, page = 1, limit = 5): Promise<{
+    tips: Tip[];
+    totalCount: number;
+    totalPages: number;
+    currentPage: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  }> {
+    const allTips = Array.from(this.tips.values()).filter(tip => 
+      tip.profileId === profileId && 
+      tip.status !== 'deleted' &&
+      (tip.status === 'approved' || tip.status === 'completed')
+    );
+    
+    const sortedTips = allTips.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+    const totalCount = sortedTips.length;
+    const totalPages = Math.ceil(totalCount / limit);
+    const startIndex = (page - 1) * limit;
+    const endIndex = startIndex + limit;
+    const paginatedTips = sortedTips.slice(startIndex, endIndex);
+
+    return {
+      tips: paginatedTips,
+      totalCount,
+      totalPages,
+      currentPage: page,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1
+    };
   }
 
   async getTipStats(profileId: string): Promise<{

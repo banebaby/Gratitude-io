@@ -117,6 +117,54 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
+  async getRecentTipsPaginated(profileId: string, page: number = 1, limit: number = 5): Promise<{
+    tips: Tip[];
+    totalCount: number;
+    totalPages: number;
+    currentPage: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  }> {
+    const offset = (page - 1) * limit;
+    
+    // Get paginated tips
+    const paginatedTips = await db.select().from(tips)
+      .where(and(
+        eq(tips.profileId, profileId),
+        ne(tips.status, 'deleted'),
+        or(
+          eq(tips.status, 'approved'),
+          eq(tips.status, 'completed')
+        )
+      ))
+      .orderBy(desc(tips.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    // Get total count for pagination
+    const countResult = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(tips)
+      .where(and(
+        eq(tips.profileId, profileId),
+        ne(tips.status, 'deleted'),
+        or(
+          eq(tips.status, 'approved'),
+          eq(tips.status, 'completed')
+        )
+      ));
+    
+    const totalCount = countResult[0]?.count || 0;
+    const totalPages = Math.ceil(totalCount / limit);
+    
+    return {
+      tips: paginatedTips,
+      totalCount,
+      totalPages,
+      currentPage: page,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1
+    };
+  }
+
   async updateTip(tipId: string, updates: Partial<{
     status: string;
     approvedAt: Date;

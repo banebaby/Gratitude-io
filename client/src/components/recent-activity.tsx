@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Star, MessageSquare, TrendingUp, Clock, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Star, MessageSquare, TrendingUp, Clock, DollarSign, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatedCurrency } from "@/components/animated-counter";
 
@@ -22,13 +23,30 @@ interface RecentActivityProps {
   className?: string;
 }
 
+interface PaginatedResponse {
+  tips: RecentTip[];
+  totalCount: number;
+  totalPages: number;
+  currentPage: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
 export default function RecentActivity({ profileHandle, className = "" }: RecentActivityProps) {
-  // Fetch recent tips with reviews/ratings with pagination for dashboard overview
-  const { data: recentTips = [], isLoading } = useQuery<RecentTip[]>({
-    queryKey: ['/api/tips/recent', profileHandle],
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5; // Optimal for dashboard view
+
+  // Fetch recent tips with pagination for production-ready 1000+ users
+  const { data: paginatedData, isLoading, refetch, isFetching } = useQuery<PaginatedResponse>({
+    queryKey: ['/api/tips/recent', profileHandle, currentPage, itemsPerPage],
     enabled: !!profileHandle,
-    refetchInterval: 3000, // Live updating every 3 seconds
+    refetchInterval: 30000, // Reduced to 30 seconds for production efficiency
+    staleTime: 15000, // Cache for 15 seconds to reduce server load
   });
+
+  const recentTips = paginatedData?.tips || [];
+  const totalPages = paginatedData?.totalPages || 1;
+  const totalCount = paginatedData?.totalCount || 0;
 
   const renderStars = (rating: number) => {
     return (
@@ -114,20 +132,49 @@ export default function RecentActivity({ profileHandle, className = "" }: Recent
     );
   }
 
+  const handleRefresh = () => {
+    refetch();
+  };
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
   return (
     <Card className={`border-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm shadow-lg ${className}`}>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-slate-700 dark:text-slate-300 text-sm sm:text-base">
-          <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-500" />
-          Dashboard Overview
-          <Badge variant="outline" className="ml-auto text-xs sm:text-sm">
-            Live Updates
-          </Badge>
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-slate-700 dark:text-slate-300 text-sm sm:text-base">
+            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-500" />
+            Dashboard Overview
+            <Badge variant="outline" className="text-xs sm:text-sm">
+              {totalCount} Total Records
+            </Badge>
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isFetching}
+              className="h-8 w-8 p-0"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-3 sm:space-y-4">
-          {recentTips.slice(0, 3).map((tip, index) => (
+          {recentTips.map((tip, index) => (
             <div 
               key={tip.id} 
               className="group p-3 sm:p-4 rounded-xl bg-gradient-to-r from-slate-50 to-white dark:from-slate-700 dark:to-slate-800 border border-slate-200 dark:border-slate-600 hover:shadow-md transition-all duration-300"
@@ -199,6 +246,37 @@ export default function RecentActivity({ profileHandle, className = "" }: Recent
             </div>
           ))}
         </div>
+        
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="mt-6 flex items-center justify-between border-t border-slate-200 dark:border-slate-700 pt-4">
+            <div className="text-sm text-slate-600 dark:text-slate-400">
+              Page {currentPage} of {totalPages} • {totalCount} total records
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePreviousPage}
+                disabled={currentPage === 1 || isLoading}
+                className="h-8 px-3"
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages || isLoading}
+                className="h-8 px-3"
+              >
+                Next
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
