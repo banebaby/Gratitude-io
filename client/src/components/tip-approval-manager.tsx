@@ -383,10 +383,9 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   ) : null}
 
-                  {/* Action buttons - Always show for pending tips or tips with contact info */}
-                  <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
-                    {/* Only show approve for pending tips */}
-                    {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                  {/* Action buttons - Show for all pending tips and add reminder if contact info exists */}
+                  {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                    <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
                       <Button
                         size="sm"
                         onClick={() => handleApprove(tip.id)}
@@ -396,22 +395,21 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Approve
                       </Button>
-                    )}
-                    {/* Send Reminder button - ALWAYS show for tips with contact info */}
-                    {(tip.customerPhone || tip.customerEmail) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleSendReminder(tip.id)}
-                        disabled={sendReminderMutation.isPending}
-                        className="flex-1 py-2.5 bg-blue-500 hover:bg-blue-600 text-white"
-                      >
-                        <Send className="w-4 h-4 mr-2" />
-                        Send Reminder
-                      </Button>
-                    )}
-                    {/* Only show deny button for pending tips */}
-                    {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                      
+                      {/* Reminder button shows only if contact info exists */}
+                      {(tip.customerPhone || tip.customerEmail) && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleSendReminder(tip.id)}
+                          disabled={sendReminderMutation.isPending}
+                          className="px-3 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs"
+                        >
+                          <Send className="w-3 h-3 mr-1" />
+                          Remind
+                        </Button>
+                      )}
+                      
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
@@ -442,8 +440,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                           </AlertDialogFooter>
                         </AlertDialogContent>
                         </AlertDialog>
-                      )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

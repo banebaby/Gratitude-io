@@ -15,9 +15,9 @@ export function useOptimizedQuery<T>({
   endpoint,
   queryKey,
   enabled = true,
-  staleTime = 60000,
+  staleTime = 0, // Changed from 60000 to 0 for always fresh data
   retry = 1,
-  refetchOnWindowFocus = false,
+  refetchOnWindowFocus = true, // Changed to true for auto-refresh
 }: OptimizedQueryOptions) {
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();

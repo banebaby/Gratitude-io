@@ -44,7 +44,7 @@ export default function Analytics() {
   } = useOptimizedQuery({
     endpoint: '/api/analytics',
     queryKey: ['/api/analytics'],
-    staleTime: 0, // Disable stale time for fresh data
+    staleTime: 0, // Always get fresh data
     retry: 2,
     refetchOnWindowFocus: true // Refetch on focus
   });
@@ -80,8 +80,9 @@ export default function Analytics() {
     endpoint: '/api/analytics/heatmap',
     queryKey: ['/api/analytics/heatmap'],
     enabled: !!analyticsData,
-    staleTime: 120000,
-    retry: 1
+    staleTime: 0, // Always get fresh data
+    retry: 1,
+    refetchOnWindowFocus: true
   });
 
   // Memoized computed data for performance optimization with proper typing
