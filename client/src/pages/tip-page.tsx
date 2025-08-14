@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Star } from 'lucide-react';
 
 // Import new modular components
 import { ProgressIndicator } from '@/components/tip-page/ProgressIndicator';
@@ -24,7 +24,7 @@ export default function TipPage() {
   const { user, isAuthenticated } = useAuth();
   
   // Streamlined tip flow states
-  const [currentStep, setCurrentStep] = useState<'select' | 'info' | 'payment' | 'success'>('select');
+  const [currentStep, setCurrentStep] = useState<'select' | 'info' | 'payment' | 'rating' | 'success'>('select');
   const [selectedAmount, setSelectedAmount] = useState<number>(0);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [selectedPayment, setSelectedPayment] = useState<string>('');
@@ -169,9 +169,9 @@ export default function TipPage() {
           break;
       }
       
-      // Move to confirmation screen
+      // Move to rating screen
       setTimeout(() => {
-        setCurrentStep('success');
+        setCurrentStep('rating');
       }, 800);
       
     } catch (error) {
@@ -215,7 +215,7 @@ export default function TipPage() {
       const sessionKey = `qr-session-${profile?.id}`;
       sessionStorage.removeItem(sessionKey);
       
-      setCurrentStep('success');
+      setCurrentStep('rating');
       
     } catch (error) {
       console.error('Tip submission error:', error);
@@ -270,7 +270,7 @@ export default function TipPage() {
   }
 
   // Check if the current user owns this profile
-  const isOwner = isAuthenticated && user && 'id' in user && profile && profile.userId && user.id === profile.userId;
+  const isOwner = isAuthenticated && user && user && profile && profile.userId && (user as any).id === profile.userId;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">
@@ -282,7 +282,8 @@ export default function TipPage() {
         onBack={() => {
           if (currentStep === 'info') setCurrentStep('select');
           else if (currentStep === 'payment') setCurrentStep('info');
-          else if (currentStep === 'success') setCurrentStep('payment');
+          else if (currentStep === 'rating') setCurrentStep('payment');
+          else if (currentStep === 'success') setCurrentStep('rating');
         }}
         showBackButton={currentStep !== 'select'}
       />
@@ -349,6 +350,45 @@ export default function TipPage() {
                 onPaymentSelect={handlePayment}
                 entitlements={entitlements}
               />
+            </motion.div>
+          )}
+
+          {currentStep === 'rating' && (
+            <motion.div
+              key="rating"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-6"
+            >
+              <div className="bg-slate-800/60 backdrop-blur-lg border border-emerald-500/30 rounded-2xl p-8 text-center">
+                <h2 className="text-2xl font-bold text-white mb-4">
+                  How was your experience?
+                </h2>
+                <p className="text-slate-300 mb-6">
+                  Rate your service with {profile?.displayName}
+                </p>
+                
+                <div className="flex justify-center gap-2 mb-6">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <motion.button
+                      key={star}
+                      onClick={() => handleSimpleRating(star)}
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.95 }}
+                      className="transition-all duration-200"
+                    >
+                      <Star 
+                        className="w-12 h-12 text-slate-600 hover:text-yellow-400 hover:fill-yellow-400 transition-colors duration-200"
+                      />
+                    </motion.button>
+                  ))}
+                </div>
+                
+                <p className="text-slate-400 text-sm">
+                  Your rating helps improve service quality
+                </p>
+              </div>
             </motion.div>
           )}
 

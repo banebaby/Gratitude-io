@@ -3,14 +3,15 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 interface ProgressIndicatorProps {
-  currentStep: 'select' | 'info' | 'payment' | 'success';
+  currentStep: 'select' | 'info' | 'payment' | 'rating' | 'success';
 }
 
 const steps = [
   { key: 'select', label: 'Amount', index: 0 },
   { key: 'info', label: 'Details', index: 1 },
   { key: 'payment', label: 'Payment', index: 2 },
-  { key: 'success', label: 'Success', index: 3 }
+  { key: 'rating', label: 'Rating', index: 3 },
+  { key: 'success', label: 'Success', index: 4 }
 ];
 
 export function ProgressIndicator({ currentStep }: ProgressIndicatorProps) {

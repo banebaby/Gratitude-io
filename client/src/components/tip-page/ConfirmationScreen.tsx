@@ -78,20 +78,13 @@ export function ConfirmationScreen({
             Share your experience on Google to help {profile.displayName} grow their business
           </p>
           
-          <div className="flex gap-3 justify-center">
+          <div className="flex justify-center">
             <Button
               onClick={onGoogleReview}
-              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
+              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 justify-center px-6 py-3"
             >
               <ExternalLink className="w-4 h-4" />
               Leave Google Review
-            </Button>
-            <Button
-              onClick={() => setShowRating(true)}
-              variant="outline"
-              className="border-blue-500 text-blue-300 hover:bg-blue-600/20"
-            >
-              Quick Rating Instead
             </Button>
           </div>
         </motion.div>
