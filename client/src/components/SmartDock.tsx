@@ -139,9 +139,45 @@ export function SmartDock({
     setIsProcessing(true);
 
     if (method.deepLink && isMobile) {
-      // Direct navigation without popup to avoid Chrome blocking
-      window.location.href = method.deepLink;
-      return; // Exit early since we're navigating away
+      // Try app deep link first, then fallback to web
+      try {
+        // Create invisible iframe to try deep link first
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = method.deepLink;
+        document.body.appendChild(iframe);
+        
+        // Set up fallback timing
+        setTimeout(() => {
+          if (document.visibilityState === 'visible') {
+            // App didn't open, redirect to web version
+            if (method.id === 'venmo' && method.deepLink.includes('venmo://')) {
+              window.location.href = method.deepLink.replace('venmo://paycharge', 'https://venmo.com').replace('&txn=pay&recipients=', '/').replace('&amount=', '?amount=').replace('&note=', '&note=');
+            } else if (method.id === 'cashapp' && !method.deepLink.includes('https://')) {
+              // CashApp already uses universal links, so this shouldn't happen
+              window.location.href = method.deepLink;
+            } else {
+              // Direct navigation for universal links
+              window.location.href = method.deepLink;
+            }
+          }
+          // Clean up iframe
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe);
+          }
+        }, 1000);
+        
+        // Also try direct navigation for fallback
+        setTimeout(() => {
+          window.location.href = method.deepLink;
+        }, 500);
+        
+        return; // Exit early since we're handling navigation
+      } catch (error) {
+        // Fallback to direct navigation
+        window.location.href = method.deepLink;
+        return;
+      }
     }
 
     // Always proceed with payment selection for non-mobile or non-deep-link methods

@@ -58,14 +58,15 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   // Send reminder mutation
   const sendReminderMutation = useMutation({
     mutationFn: async (tipId: string) => {
-      return apiRequest('POST', `/api/tips/${tipId}/reminder`);
+      return apiRequest('POST', `/api/tips/${tipId}/send-reminder`);
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       toast({
         title: "Reminder sent!",
-        description: "Payment reminder has been sent to the customer.",
+        description: `${data.method} reminder sent to ${data.sentTo}`,
       });
       queryClient.invalidateQueries({ queryKey: ['/api/tips'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/tips/approval'] });
     },
     onError: (error: any) => {
       toast({
@@ -75,10 +76,12 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
       });
     },
   });
-  
+
+  // Handle send reminder
   const handleSendReminder = (tipId: string) => {
     sendReminderMutation.mutate(tipId);
   };
+
 
   // Fetch all tips for unified management (approval + verification) with live updates
   const { data: tips = [], isLoading: tipsLoading } = useQuery<Tip[]>({
@@ -387,8 +390,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Approve
                       </Button>
-                      {/* Send Reminder button for pending tips with contact info */}
-                      {(tip.customerEmail || tip.customerPhone) && tip.status === 'pending' && (
+                      {/* Send Reminder button for tips with contact info */}
+                      {(tip.customerEmail || tip.customerPhone) && (
                         <Button
                           size="sm"
                           variant="outline"

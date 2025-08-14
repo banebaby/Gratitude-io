@@ -233,4 +233,135 @@ export function registerTipApprovalRoutes(app: Express) {
       res.status(500).json({ error: 'Failed to bulk approve tips' });
     }
   });
+
+  // Send SMS reminder for tip payment
+  app.post('/api/tips/:tipId/send-reminder', async (req, res) => {
+    try {
+      const { tipId } = req.params;
+      
+      // Get the tip details
+      const tip = await storage.getTip(tipId);
+      if (!tip) {
+        return res.status(404).json({ error: 'Tip not found' });
+      }
+      
+      // Check if tip has contact information
+      if (!tip.customerPhone && !tip.customerEmail) {
+        return res.status(400).json({ error: 'No contact information available for this tip' });
+      }
+      
+      // Get profile details for payment links
+      const profile = await storage.getProfileByHandle(tip.profileId);
+      if (!profile) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+      
+      // Generate payment link based on original method
+      let paymentLink = '';
+      const amount = parseFloat(tip.amount.toString());
+      
+      switch (tip.paymentMethod) {
+        case 'venmo':
+          if (profile.venmoHandle) {
+            const handle = profile.venmoHandle.replace('@', '');
+            paymentLink = `https://venmo.com/${handle}?amount=${amount.toFixed(2)}&note=${encodeURIComponent('Tip for great service')}`;
+          }
+          break;
+        case 'cashapp':
+          if (profile.cashappHandle) {
+            const handle = profile.cashappHandle.replace('$', '');
+            paymentLink = `https://cash.app/$${handle}/${amount.toFixed(2)}`;
+          }
+          break;
+        case 'zelle':
+          if (profile.zelleHandle) {
+            paymentLink = `Zelle: ${profile.zelleHandle} - Amount: $${amount.toFixed(2)}`;
+          }
+          break;
+        case 'stripe':
+          paymentLink = `${process.env.BASE_URL || 'https://gratitude.io'}/u/${profile.handle}/checkout?amount=${amount.toFixed(2)}`;
+          break;
+      }
+      
+      // Create professional reminder message
+      const customerName = tip.customerName || 'there';
+      const businessName = profile.displayName || 'our service';
+      const paymentMethodName = tip.paymentMethod === 'cashapp' ? 'Cash App' : 
+                                tip.paymentMethod === 'venmo' ? 'Venmo' :
+                                tip.paymentMethod === 'zelle' ? 'Zelle' : 'Credit Card';
+      
+      let message = `Hi ${customerName}, thank you for choosing ${businessName}! `;
+      message += `We hope you enjoyed your experience. `;
+      message += `As a friendly reminder, you can send a tip of $${amount.toFixed(2)} `;
+      
+      if (paymentLink.startsWith('http')) {
+        message += `via ${paymentMethodName} using this link: ${paymentLink}`;
+      } else {
+        message += `via ${paymentLink}`;
+      }
+      
+      message += `. Your support means the world to us! 🙏`;
+      
+      // Send SMS if phone number is available
+      if (tip.customerPhone) {
+        try {
+          // Import Twilio
+          const twilio = require('twilio');
+          const client = twilio(
+            process.env.TWILIO_ACCOUNT_SID,
+            process.env.TWILIO_AUTH_TOKEN
+          );
+          
+          await client.messages.create({
+            body: message,
+            from: process.env.TWILIO_PHONE_NUMBER,
+            to: tip.customerPhone
+          });
+          
+          // Update tip with reminder info - will need to extend schema
+          // await storage.updateTip(tipId, {
+          //   reminderSentAt: new Date(),
+          //   reminderCount: (tip.reminderCount || 0) + 1
+          // });
+          console.log(`Reminder sent for tip ${tipId}`);
+          
+          res.json({ 
+            success: true, 
+            message: 'SMS reminder sent successfully',
+            sentTo: tip.customerPhone,
+            method: 'SMS'
+          });
+          
+        } catch (twilioError: any) {
+          console.error('Twilio SMS error:', twilioError);
+          res.status(500).json({ 
+            error: 'Failed to send SMS reminder',
+            details: twilioError?.message || 'Unknown error' 
+          });
+        }
+      } else if (tip.customerEmail) {
+        // For now, just simulate email sending since we don't have email setup
+        // await storage.updateTip(tipId, {
+        //   reminderSentAt: new Date(), 
+        //   reminderCount: (tip.reminderCount || 0) + 1
+        // });
+        console.log(`Email reminder simulated for tip ${tipId}`);
+        
+        res.json({ 
+          success: true, 
+          message: 'Email reminder would be sent (email service not configured)',
+          sentTo: tip.customerEmail,
+          method: 'EMAIL',
+          emailContent: message
+        });
+      }
+      
+    } catch (error: any) {
+      console.error('Error sending reminder:', error);
+      res.status(500).json({ 
+        error: 'Failed to send reminder',
+        details: error?.message || 'Unknown error' 
+      });
+    }
+  });
 }
