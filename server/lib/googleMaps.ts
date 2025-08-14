@@ -16,28 +16,28 @@ export async function searchPlacesByText(query: string): Promise<Array<{
   try {
     console.log(`[GOOGLE PLACES] Searching for: ${query}`);
     
-    // Try the newer Places API (New) first
+    // STEP 1: Try Places API (New) - Most comprehensive for business search
     try {
-      const newApiUrl = `https://places.googleapis.com/v1/places:searchText`;
-      const requestBody = {
+      const placesUrl = `https://places.googleapis.com/v1/places:searchText`;
+      const placesBody = {
         textQuery: query,
         maxResultCount: 5
       };
 
-      const newResponse = await fetch(newApiUrl, {
+      const placesResponse = await fetch(placesUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': apiKey,
           'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress'
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(placesBody)
       });
 
-      if (newResponse.ok) {
-        const newData = await newResponse.json();
-        if (newData.places && newData.places.length > 0) {
-          const results = newData.places.map((place: any) => ({
+      if (placesResponse.ok) {
+        const placesData = await placesResponse.json();
+        if (placesData.places && placesData.places.length > 0) {
+          const results = placesData.places.map((place: any) => ({
             placeId: place.id,
             name: place.displayName?.text || 'Unknown Place',
             address: place.formattedAddress || 'Address not available'
@@ -47,39 +47,94 @@ export async function searchPlacesByText(query: string): Promise<Array<{
           return results;
         }
       } else {
-        console.log(`[GOOGLE PLACES] New API failed, trying legacy API`);
+        const error = await placesResponse.json();
+        console.log(`[GOOGLE PLACES] New API failed (${placesResponse.status}):`, error.error?.message);
       }
-    } catch (newApiError) {
-      console.log(`[GOOGLE PLACES] New API error, falling back to legacy:`, (newApiError as Error).message);
+    } catch (placesError) {
+      console.log(`[GOOGLE PLACES] New API error:`, (placesError as Error).message);
     }
 
-    // Fallback to legacy API with Places API enabled
-    const legacyUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
-    
-    const response = await fetch(legacyUrl);
-    const data = await response.json();
-
-    console.log(`[GOOGLE PLACES] Legacy API Status: ${data.status}`);
-
-    if (data.status === 'OK' && data.results && data.results.length > 0) {
-      const results = data.results.slice(0, 5).map((place: any) => ({
-        placeId: place.place_id,
-        name: place.name,
-        address: place.formatted_address
-      }));
+    // STEP 2: Try Legacy Places API Text Search
+    try {
+      const legacyUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
       
-      console.log(`[GOOGLE PLACES] Legacy API - Found ${results.length} results`);
-      return results;
-    } else if (data.status === 'REQUEST_DENIED') {
-      console.error(`[GOOGLE PLACES] API Access Denied. Please enable Places API in Google Cloud Console.`);
-      console.error(`[GOOGLE PLACES] Error: ${data.error_message}`);
-      return [];
-    } else {
-      console.log(`[GOOGLE PLACES] No results: ${data.error_message || 'No places found'}`);
-      return [];
+      const legacyResponse = await fetch(legacyUrl);
+      const legacyData = await legacyResponse.json();
+
+      console.log(`[GOOGLE PLACES] Legacy API Status: ${legacyData.status}`);
+
+      if (legacyData.status === 'OK' && legacyData.results && legacyData.results.length > 0) {
+        const results = legacyData.results.slice(0, 5).map((place: any) => ({
+          placeId: place.place_id,
+          name: place.name,
+          address: place.formatted_address
+        }));
+        
+        console.log(`[GOOGLE PLACES] Legacy API - Found ${results.length} results`);
+        return results;
+      } else {
+        console.log(`[GOOGLE PLACES] Legacy API failed:`, legacyData.error_message);
+      }
+    } catch (legacyError) {
+      console.log(`[GOOGLE PLACES] Legacy API error:`, (legacyError as Error).message);
     }
+
+    // STEP 3: Try Geocoding API as final fallback
+    try {
+      const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${apiKey}`;
+      
+      const geocodeResponse = await fetch(geocodeUrl);
+      const geocodeData = await geocodeResponse.json();
+
+      console.log(`[GOOGLE GEOCODE] API Status: ${geocodeData.status}`);
+
+      if (geocodeData.status === 'OK' && geocodeData.results && geocodeData.results.length > 0) {
+        const results = geocodeData.results.slice(0, 5).map((place: any) => {
+          // Extract business name from address components
+          const addressComponents = place.address_components || [];
+          let businessName = query;
+          
+          const establishment = addressComponents.find((comp: any) => 
+            comp.types.includes('establishment') || comp.types.includes('point_of_interest')
+          );
+          
+          if (establishment) {
+            businessName = establishment.long_name;
+          } else {
+            const firstPart = place.formatted_address.split(',')[0];
+            if (firstPart && firstPart.toLowerCase().includes(query.toLowerCase().split(' ')[0])) {
+              businessName = firstPart;
+            }
+          }
+
+          return {
+            placeId: place.place_id,
+            name: businessName,
+            address: place.formatted_address
+          };
+        });
+        
+        console.log(`[GOOGLE GEOCODE] Found ${results.length} results`);
+        return results;
+      } else {
+        console.log(`[GOOGLE GEOCODE] Failed:`, geocodeData.error_message);
+      }
+    } catch (geocodeError) {
+      console.log(`[GOOGLE GEOCODE] Error:`, (geocodeError as Error).message);
+    }
+
+    // If all APIs fail, log comprehensive error message
+    console.error(`[GOOGLE PLACES] All Google APIs failed. Please ensure the following APIs are enabled in Google Cloud Console:
+    1. Places API (New)
+    2. Places API (Legacy) 
+    3. Geocoding API
+    
+    Visit: https://console.cloud.google.com/apis/dashboard`);
+    
+    return [];
+
   } catch (error) {
-    console.error('Google Places API error:', error);
+    console.error('Google Places search error:', error);
     return [];
   }
 }
