@@ -67,6 +67,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
       });
       queryClient.invalidateQueries({ queryKey: ['/api/tips'] });
       queryClient.invalidateQueries({ queryKey: ['/api/tips/approval'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/heatmap'] });
     },
     onError: (error: any) => {
       toast({
@@ -381,36 +383,35 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   ) : null}
 
-                  {/* Action buttons - show for pending tips OR tips with contact info for reminders */}
-                  {((tip.verificationStatus === 'pending' && tip.status === 'completed') || (tip.customerEmail || tip.customerPhone)) && (
-                    <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
-                      {/* Only show approve/deny for pending tips */}
-                      {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleApprove(tip.id)}
-                          disabled={processTipMutation.isPending}
-                          className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
-                        >
-                          <CheckCircle className="w-4 h-4 mr-2" />
-                          Approve
-                        </Button>
-                      )}
-                      {/* Send Reminder button for tips with contact info - show for ALL tips with contact info */}
-                      {(tip.customerEmail || tip.customerPhone) && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleSendReminder(tip.id)}
-                          disabled={sendReminderMutation.isPending}
-                          className="flex-1 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
-                        >
-                          <Send className="w-4 h-4 mr-2" />
-                          Send Reminder
-                        </Button>
-                      )}
-                      {/* Only show deny button for pending tips */}
-                      {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                  {/* Action buttons - Always show for pending tips or tips with contact info */}
+                  <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                    {/* Only show approve for pending tips */}
+                    {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleApprove(tip.id)}
+                        disabled={processTipMutation.isPending}
+                        className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        Approve
+                      </Button>
+                    )}
+                    {/* Send Reminder button - ALWAYS show for tips with contact info */}
+                    {(tip.customerPhone || tip.customerEmail) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleSendReminder(tip.id)}
+                        disabled={sendReminderMutation.isPending}
+                        className="flex-1 py-2.5 bg-blue-500 hover:bg-blue-600 text-white"
+                      >
+                        <Send className="w-4 h-4 mr-2" />
+                        Send Reminder
+                      </Button>
+                    )}
+                    {/* Only show deny button for pending tips */}
+                    {(tip.verificationStatus === 'pending' && tip.status === 'completed') && (
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
@@ -442,8 +443,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         </AlertDialogContent>
                         </AlertDialog>
                       )}
-                    </div>
-                  )}
+                  </div>
                 </div>
               ))}
             </div>
