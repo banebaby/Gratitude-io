@@ -28,12 +28,13 @@ export default function Dashboard() {
   });
 
   // Fetch analytics - use shared cache with analytics page
-  const { data: analytics, isLoading: analyticsLoading } = useQuery({
+  const { data: analytics, isLoading: analyticsLoading, refetch: refetchAnalytics } = useQuery({
     queryKey: ['/api/analytics'],
     enabled: !!authUser,
     retry: false,
-    staleTime: 30000, // Match analytics page cache
-    refetchOnWindowFocus: false, // Prevent excessive requests
+    staleTime: 0, // Disable stale time to always get fresh data
+    refetchOnWindowFocus: true, // Refetch on focus to get updates
+    refetchInterval: 5000, // Auto-refresh every 5 seconds
   });
 
   // Typing animation effect

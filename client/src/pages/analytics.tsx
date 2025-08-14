@@ -44,9 +44,9 @@ export default function Analytics() {
   } = useOptimizedQuery({
     endpoint: '/api/analytics',
     queryKey: ['/api/analytics'],
-    staleTime: 30000,
+    staleTime: 0, // Disable stale time for fresh data
     retry: 2,
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: true // Refetch on focus
   });
 
   // Use earnings data from main analytics endpoint instead of separate call
