@@ -338,8 +338,7 @@ export class MemoryStorage implements IStorage {
   async getRecentTips(profileId: string, limit = 3): Promise<Tip[]> {
     const tips = Array.from(this.tips.values()).filter(tip => 
       tip.profileId === profileId && 
-      tip.status !== 'deleted' &&
-      (tip.status === 'approved' || tip.status === 'completed')
+      tip.status === 'approved' // Only show approved tips
     );
     return tips.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)).slice(0, limit);
   }
@@ -354,8 +353,7 @@ export class MemoryStorage implements IStorage {
   }> {
     const allTips = Array.from(this.tips.values()).filter(tip => 
       tip.profileId === profileId && 
-      tip.status !== 'deleted' &&
-      (tip.status === 'approved' || tip.status === 'completed')
+      tip.status === 'approved' // Only show approved tips
     );
     
     const sortedTips = allTips.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));

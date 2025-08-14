@@ -107,11 +107,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(tips)
       .where(and(
         eq(tips.profileId, profileId),
-        ne(tips.status, 'deleted'),
-        or(
-          eq(tips.status, 'approved'),
-          eq(tips.status, 'completed')
-        )
+        eq(tips.status, 'approved') // Only show approved tips
       ))
       .orderBy(desc(tips.createdAt))
       .limit(limit);
@@ -127,29 +123,21 @@ export class DatabaseStorage implements IStorage {
   }> {
     const offset = (page - 1) * limit;
     
-    // Get paginated tips
+    // Get paginated tips - ONLY approved tips should show in dashboard history
     const paginatedTips = await db.select().from(tips)
       .where(and(
         eq(tips.profileId, profileId),
-        ne(tips.status, 'deleted'),
-        or(
-          eq(tips.status, 'approved'),
-          eq(tips.status, 'completed')
-        )
+        eq(tips.status, 'approved') // Only show approved tips
       ))
       .orderBy(desc(tips.createdAt))
       .limit(limit)
       .offset(offset);
 
-    // Get total count for pagination
+    // Get total count for pagination - ONLY approved tips
     const countResult = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(tips)
       .where(and(
         eq(tips.profileId, profileId),
-        ne(tips.status, 'deleted'),
-        or(
-          eq(tips.status, 'approved'),
-          eq(tips.status, 'completed')
-        )
+        eq(tips.status, 'approved') // Only count approved tips
       ));
     
     const totalCount = countResult[0]?.count || 0;
