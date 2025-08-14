@@ -16,38 +16,66 @@ export async function searchPlacesByText(query: string): Promise<Array<{
   try {
     console.log(`[GOOGLE PLACES] Searching for: ${query}`);
     
-    // Use the new Places API (New) Text Search endpoint
-    const url = `https://places.googleapis.com/v1/places:searchText`;
+    // Try the newer Places API (New) first
+    try {
+      const newApiUrl = `https://places.googleapis.com/v1/places:searchText`;
+      const requestBody = {
+        textQuery: query,
+        maxResultCount: 5
+      };
+
+      const newResponse = await fetch(newApiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress'
+        },
+        body: JSON.stringify(requestBody)
+      });
+
+      if (newResponse.ok) {
+        const newData = await newResponse.json();
+        if (newData.places && newData.places.length > 0) {
+          const results = newData.places.map((place: any) => ({
+            placeId: place.id,
+            name: place.displayName?.text || 'Unknown Place',
+            address: place.formattedAddress || 'Address not available'
+          }));
+          
+          console.log(`[GOOGLE PLACES] New API - Found ${results.length} results`);
+          return results;
+        }
+      } else {
+        console.log(`[GOOGLE PLACES] New API failed, trying legacy API`);
+      }
+    } catch (newApiError) {
+      console.log(`[GOOGLE PLACES] New API error, falling back to legacy:`, (newApiError as Error).message);
+    }
+
+    // Fallback to legacy API with Places API enabled
+    const legacyUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
     
-    const requestBody = {
-      textQuery: query,
-      maxResultCount: 5
-    };
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress'
-      },
-      body: JSON.stringify(requestBody)
-    });
-
+    const response = await fetch(legacyUrl);
     const data = await response.json();
-    console.log(`[GOOGLE PLACES] API Response Status: ${response.status}`);
 
-    if (response.ok && data.places && data.places.length > 0) {
-      const results = data.places.map((place: any) => ({
-        placeId: place.id,
-        name: place.displayName?.text || 'Unknown Place',
-        address: place.formattedAddress || 'Address not available'
+    console.log(`[GOOGLE PLACES] Legacy API Status: ${data.status}`);
+
+    if (data.status === 'OK' && data.results && data.results.length > 0) {
+      const results = data.results.slice(0, 5).map((place: any) => ({
+        placeId: place.place_id,
+        name: place.name,
+        address: place.formatted_address
       }));
       
-      console.log(`[GOOGLE PLACES] Found ${results.length} results`);
+      console.log(`[GOOGLE PLACES] Legacy API - Found ${results.length} results`);
       return results;
+    } else if (data.status === 'REQUEST_DENIED') {
+      console.error(`[GOOGLE PLACES] API Access Denied. Please enable Places API in Google Cloud Console.`);
+      console.error(`[GOOGLE PLACES] Error: ${data.error_message}`);
+      return [];
     } else {
-      console.log(`[GOOGLE PLACES] No results found or API error:`, data.error?.message || 'No places found');
+      console.log(`[GOOGLE PLACES] No results: ${data.error_message || 'No places found'}`);
       return [];
     }
   } catch (error) {
@@ -70,32 +98,55 @@ export async function getPlaceDetails(placeId: string): Promise<{
   try {
     console.log(`[GOOGLE PLACES] Getting place details for: ${placeId}`);
     
-    // Use the new Places API (New) Get Place endpoint
-    const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'id,displayName,formattedAddress'
+    // Try the newer Places API (New) first
+    try {
+      const newApiUrl = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
+      
+      const newResponse = await fetch(newApiUrl, {
+        method: 'GET',
+        headers: {
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'id,displayName,formattedAddress'
+        }
+      });
+
+      if (newResponse.ok) {
+        const newData = await newResponse.json();
+        if (newData.id) {
+          const result = {
+            placeId: newData.id,
+            name: newData.displayName?.text || 'Unknown Place',
+            address: newData.formattedAddress || 'Address not available'
+          };
+          
+          console.log(`[GOOGLE PLACES] New API - Retrieved details for: ${result.name}`);
+          return result;
+        }
       }
-    });
+    } catch (newApiError) {
+      console.log(`[GOOGLE PLACES] New API details failed, trying legacy API`);
+    }
 
+    // Fallback to legacy API
+    const legacyUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=place_id,name,formatted_address&key=${apiKey}`;
+    
+    const response = await fetch(legacyUrl);
     const data = await response.json();
-    console.log(`[GOOGLE PLACES] Details API Response Status: ${response.status}`);
 
-    if (response.ok && data.id) {
+    console.log(`[GOOGLE PLACES] Legacy Details API Status: ${data.status}`);
+
+    if (data.status === 'OK' && data.result) {
       const result = {
-        placeId: data.id,
-        name: data.displayName?.text || 'Unknown Place',
-        address: data.formattedAddress || 'Address not available'
+        placeId: data.result.place_id,
+        name: data.result.name,
+        address: data.result.formatted_address
       };
       
-      console.log(`[GOOGLE PLACES] Retrieved details for: ${result.name}`);
+      console.log(`[GOOGLE PLACES] Legacy API - Retrieved details for: ${result.name}`);
       return result;
     } else {
-      console.log(`[GOOGLE PLACES] Failed to get details:`, data.error?.message || 'Place not found');
-      throw new Error(data.error?.message || 'Place not found');
+      console.log(`[GOOGLE PLACES] Failed to get details: ${data.error_message || 'Place not found'}`);
+      throw new Error(data.error_message || 'Place not found');
     }
   } catch (error) {
     console.error('Google Places Details API error:', error);
