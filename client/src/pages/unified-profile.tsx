@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { AvatarUpload } from "@/components/AvatarUploadSimple";
 import SpiralLoader from "@/components/SpiralLoader";
-import { processGoogleMapsUrl, processYelpReviewUrl } from "@/lib/googleMapsHelper";
+import GooglePlaceFinder from '@/components/GooglePlaceFinder';
 import { 
   User, 
   ChevronRight, 
@@ -45,23 +45,11 @@ export default function UnifiedProfile() {
     cashappHandle: '',
     zelleInfo: '',
     paypalEmail: '',
-    googleReviewUrl: '',
-    yelpReviewUrl: '',
+
     avatarUrl: ''
   });
 
-  const [googleMapsValidation, setGoogleMapsValidation] = useState<{
-    isValid: boolean;
-    reviewUrl?: string;
-    businessName?: string | null;
-    error?: string;
-  } | null>(null);
 
-  const [yelpValidation, setYelpValidation] = useState<{
-    isValid: boolean;
-    reviewUrl?: string;
-    error?: string;
-  } | null>(null);
 
   // Update form when profile loads
   useEffect(() => {
@@ -75,8 +63,7 @@ export default function UnifiedProfile() {
         cashappHandle: (profile as any).cashappHandle || '',
         zelleInfo: (profile as any).zelleInfo || '',
         paypalEmail: (profile as any).paypalEmail || '',
-        googleReviewUrl: (profile as any).googleReviewUrl || '',
-        yelpReviewUrl: (profile as any).yelpReviewUrl || '',
+
         avatarUrl: (profile as any).avatarUrl || ''
       });
     }
@@ -133,42 +120,7 @@ export default function UnifiedProfile() {
   });
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-
-    // Special handling for Google Maps URL
-    if (field === 'googleReviewUrl' && value.trim()) {
-      const result = processGoogleMapsUrl(value.trim());
-      setGoogleMapsValidation(result);
-      
-      // If valid, automatically use the converted review URL
-      if (result.isValid && result.reviewUrl) {
-        setFormData(prev => ({
-          ...prev,
-          googleReviewUrl: result.reviewUrl
-        }));
-      }
-    } else if (field === 'googleReviewUrl' && !value.trim()) {
-      setGoogleMapsValidation(null);
-    }
-
-    // Special handling for Yelp URL
-    if (field === 'yelpReviewUrl' && value.trim()) {
-      const result = processYelpReviewUrl(value.trim());
-      setYelpValidation(result);
-      
-      // If valid, automatically use the converted review URL
-      if (result.isValid && result.reviewUrl) {
-        setFormData(prev => ({
-          ...prev,
-          yelpReviewUrl: result.reviewUrl
-        }));
-      }
-    } else if (field === 'yelpReviewUrl' && !value.trim()) {
-      setYelpValidation(null);
-    }
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -406,34 +358,27 @@ export default function UnifiedProfile() {
                   </div>
                 </div>
               </div>
-            {/* Review Links Section */}
-            <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-700/30 rounded-2xl p-8">
-              <h3 className="text-xl font-medium text-white mb-6">Customer Reviews</h3>
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium text-slate-300">Google Review Link</label>
-                  <input
-                    type="text"
-                    value={formData.googleReviewUrl}
-                    onChange={(e) => handleInputChange('googleReviewUrl', e.target.value)}
-                    placeholder="https://g.page/r/..."
-                    className="w-full px-4 py-3 bg-slate-800/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400/70 focus:bg-slate-800/70 transition-all duration-200"
-                  />
-                  <p className="text-sm text-slate-400">Paste your Google Maps review link</p>
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium text-slate-300">Yelp Review Link</label>
-                  <input
-                    type="text"
-                    value={formData.yelpReviewUrl}
-                    onChange={(e) => handleInputChange('yelpReviewUrl', e.target.value)}
-                    placeholder="https://www.yelp.com/writeareview/biz/..."
-                    className="w-full px-4 py-3 bg-slate-800/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400/70 focus:bg-slate-800/70 transition-all duration-200"
-                  />
-                  <p className="text-sm text-slate-400">Paste your Yelp review link</p>
-                </div>
-              </div>
+            {/* Google Places Integration */}
+            <div className="space-y-6">
+              <GooglePlaceFinder
+                initialPlace={
+                  (profile as any)?.googlePlaceId
+                    ? {
+                        placeId: (profile as any).googlePlaceId,
+                        name: (profile as any).googlePlaceName || '',
+                        address: (profile as any).googlePlaceAddress || ''
+                      }
+                    : null
+                }
+                onSaved={(place) => {
+                  // Refresh profile data after saving
+                  queryClient.invalidateQueries({ queryKey: ['/api/profiles/me'] });
+                  toast({
+                    title: "Google Place connected!",
+                    description: "Your business is now connected for Google reviews.",
+                  });
+                }}
+              />
             </div>
 
             {/* Submit Button */}

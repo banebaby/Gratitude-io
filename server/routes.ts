@@ -944,7 +944,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const updatedProfile = await storage.updateProfile(req.user.id, updates);
+      // Get current profile to find profileId
+      const currentProfile = await storage.getProfile(req.user.id);
+      if (!currentProfile) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      const updatedProfile = await storage.updateProfile(currentProfile.id, updates);
       res.json(updatedProfile);
     } catch (error) {
       console.error('Profile update error:', error);

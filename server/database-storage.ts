@@ -50,8 +50,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateProfile(userId: string, updates: Partial<Profile>): Promise<Profile> {
-    const result = await db.update(profiles).set(updates).where(eq(profiles.userId, userId)).returning();
+  async updateProfile(profileId: string, updates: Partial<Profile>): Promise<Profile> {
+    const result = await db.update(profiles).set(updates).where(eq(profiles.id, profileId)).returning();
     return result[0];
   }
 
