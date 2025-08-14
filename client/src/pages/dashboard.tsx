@@ -61,6 +61,7 @@ export default function Dashboard() {
   const stats = {
     totalEarnings: (analytics as any)?.totalEarnings || 0,
     todayEarnings: (analytics as any)?.todayEarnings || 0,
+    todayTips: (analytics as any)?.todayTips || 0,
     qrScans: (analytics as any)?.qrScans || 0,
     conversionRate: (analytics as any)?.conversionRate || 0,
   };
@@ -165,9 +166,14 @@ export default function Dashboard() {
                 {/* Today's Tips */}
                 <div>
                   <p className="text-sm font-medium text-emerald-200/60 mb-1">Today's Tips</p>
-                  <p className="text-2xl font-bold text-emerald-300 tracking-tight">
-                    <AnimatedCurrency amount={stats.todayEarnings} />
-                  </p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-2xl font-bold text-emerald-300 tracking-tight">
+                      <AnimatedCurrency amount={stats.todayEarnings} />
+                    </p>
+                    <p className="text-sm font-medium text-emerald-200/60">
+                      ({<AnimatedCounter value={stats.todayTips} />} tip{stats.todayTips !== 1 ? 's' : ''})
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
