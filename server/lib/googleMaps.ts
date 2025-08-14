@@ -16,25 +16,38 @@ export async function searchPlacesByText(query: string): Promise<Array<{
   try {
     console.log(`[GOOGLE PLACES] Searching for: ${query}`);
     
-    // Use Google Places Text Search API
-    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
+    // Use the new Places API (New) Text Search endpoint
+    const url = `https://places.googleapis.com/v1/places:searchText`;
     
-    const response = await fetch(url);
+    const requestBody = {
+      textQuery: query,
+      maxResultCount: 5
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
     const data = await response.json();
+    console.log(`[GOOGLE PLACES] API Response Status: ${response.status}`);
 
-    console.log(`[GOOGLE PLACES] API Status: ${data.status}`);
-
-    if (data.status === 'OK' && data.results && data.results.length > 0) {
-      const results = data.results.slice(0, 5).map((place: any) => ({
-        placeId: place.place_id,
-        name: place.name,
-        address: place.formatted_address
+    if (response.ok && data.places && data.places.length > 0) {
+      const results = data.places.map((place: any) => ({
+        placeId: place.id,
+        name: place.displayName?.text || 'Unknown Place',
+        address: place.formattedAddress || 'Address not available'
       }));
       
       console.log(`[GOOGLE PLACES] Found ${results.length} results`);
       return results;
     } else {
-      console.log(`[GOOGLE PLACES] No results: ${data.error_message || 'No places found'}`);
+      console.log(`[GOOGLE PLACES] No results found or API error:`, data.error?.message || 'No places found');
       return [];
     }
   } catch (error) {
@@ -57,26 +70,32 @@ export async function getPlaceDetails(placeId: string): Promise<{
   try {
     console.log(`[GOOGLE PLACES] Getting place details for: ${placeId}`);
     
-    // Use Google Places Details API
-    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=place_id,name,formatted_address&key=${apiKey}`;
+    // Use the new Places API (New) Get Place endpoint
+    const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
     
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'id,displayName,formattedAddress'
+      }
+    });
+
     const data = await response.json();
+    console.log(`[GOOGLE PLACES] Details API Response Status: ${response.status}`);
 
-    console.log(`[GOOGLE PLACES] Details API Status: ${data.status}`);
-
-    if (data.status === 'OK' && data.result) {
+    if (response.ok && data.id) {
       const result = {
-        placeId: data.result.place_id,
-        name: data.result.name,
-        address: data.result.formatted_address
+        placeId: data.id,
+        name: data.displayName?.text || 'Unknown Place',
+        address: data.formattedAddress || 'Address not available'
       };
       
       console.log(`[GOOGLE PLACES] Retrieved details for: ${result.name}`);
       return result;
     } else {
-      console.log(`[GOOGLE PLACES] Failed to get details: ${data.error_message || 'Place not found'}`);
-      throw new Error(data.error_message || 'Place not found');
+      console.log(`[GOOGLE PLACES] Failed to get details:`, data.error?.message || 'Place not found');
+      throw new Error(data.error?.message || 'Place not found');
     }
   } catch (error) {
     console.error('Google Places Details API error:', error);
