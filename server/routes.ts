@@ -209,9 +209,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Set session (with safety check)
       if (req.session) {
         req.session.userId = user.id;
-        console.log('Session set for signup user:', user.id);
-      } else {
-        console.error('Session not available during signup');
       }
       
       // Generate JWT token
@@ -260,7 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/auth/login', async (req, res) => {
     try {
-      console.log('Login request:', req.body);
+      // Production login attempt - logging removed for security
       const { email, password } = loginSchema.parse(req.body);
       
       // Sanitize email to match signup behavior (case-insensitive)
@@ -269,27 +266,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Find user
       const user = await storage.getUserByEmail(sanitizedEmail);
       if (!user) {
-        console.log('User not found:', sanitizedEmail);
         return res.status(401).json({ error: 'Invalid credentials' });
       }
       
-      console.log('User found, verifying password...');
+      // Verifying password - production authentication flow
       
       // Verify password
       const isValid = await verifyPassword(password, user.passwordHash);
       if (!isValid) {
-        console.log('Password verification failed');
         return res.status(401).json({ error: 'Invalid credentials' });
       }
       
-      console.log('Login successful for user:', user.id);
+      // Login successful - production authentication complete
       
       // Set session (with safety check)
       if (req.session) {
         req.session.userId = user.id;
-        console.log('Session set for login user:', user.id);
-      } else {
-        console.error('Session not available during login');
       }
       
       // Generate JWT token
@@ -1162,8 +1154,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalTips: 0,
           avgTip: 0,
           conversionRate: 0,
-          topHour: 'N/A',
-          topDay: 'N/A',
+          topHour: 'No data',
+          topDay: 'No data',
           weeklyGrowth: 0,
           earningsData: [],
           methodData: [],

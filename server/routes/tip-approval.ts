@@ -8,11 +8,11 @@ export function registerTipApprovalRoutes(app: Express) {
   app.get('/api/tips/approval/:profileHandle', async (req, res) => {
     try {
       const { profileHandle } = req.params;
-      console.log('Getting approval tips for handle:', profileHandle);
+      // Fetching approval tips for production interface
       
       // Get profile by handle
       const profile = await storage.getProfileByHandle(profileHandle);
-      console.log('Profile found:', profile ? profile.id : 'not found');
+      // Profile lookup completed for tip approval interface
       
       if (!profile) {
         return res.status(404).json({ error: 'Profile not found' });
