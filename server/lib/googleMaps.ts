@@ -2,29 +2,45 @@
  * Google Maps API integration for Place ID lookup and review URL generation
  */
 
-// For development - we'll handle Place ID extraction from URLs since no API key is available
 export async function searchPlacesByText(query: string): Promise<Array<{
   placeId: string;
   name: string;
   address: string;
 }>> {
-  // Since we don't have a Google API key in development, we'll return mock results
-  // In production, this would use the Google Places API
-  console.log(`[DEV] Searching Google Places for: ${query}`);
-  
-  // Mock some realistic results for testing
-  return [
-    {
-      placeId: `dev_place_${Date.now()}_1`,
-      name: query.split(' ')[0] + ' Business',
-      address: '123 Main St, City, State 12345'
-    },
-    {
-      placeId: `dev_place_${Date.now()}_2`, 
-      name: query + ' Location',
-      address: '456 Oak Ave, City, State 12345'
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    console.error('Google Maps API key not configured');
+    return [];
+  }
+
+  try {
+    console.log(`[GOOGLE PLACES] Searching for: ${query}`);
+    
+    // Use Google Places Text Search API
+    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
+    
+    const response = await fetch(url);
+    const data = await response.json();
+
+    console.log(`[GOOGLE PLACES] API Status: ${data.status}`);
+
+    if (data.status === 'OK' && data.results && data.results.length > 0) {
+      const results = data.results.slice(0, 5).map((place: any) => ({
+        placeId: place.place_id,
+        name: place.name,
+        address: place.formatted_address
+      }));
+      
+      console.log(`[GOOGLE PLACES] Found ${results.length} results`);
+      return results;
+    } else {
+      console.log(`[GOOGLE PLACES] No results: ${data.error_message || 'No places found'}`);
+      return [];
     }
-  ];
+  } catch (error) {
+    console.error('Google Places API error:', error);
+    return [];
+  }
 }
 
 export async function getPlaceDetails(placeId: string): Promise<{
@@ -32,14 +48,40 @@ export async function getPlaceDetails(placeId: string): Promise<{
   name: string;
   address: string;
 }> {
-  // In production this would call Google Places API
-  console.log(`[DEV] Getting place details for: ${placeId}`);
-  
-  return {
-    placeId,
-    name: 'Business Name',
-    address: '123 Business St, City, State 12345'
-  };
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    console.error('Google Maps API key not configured');
+    throw new Error('Google Maps API key not configured');
+  }
+
+  try {
+    console.log(`[GOOGLE PLACES] Getting place details for: ${placeId}`);
+    
+    // Use Google Places Details API
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=place_id,name,formatted_address&key=${apiKey}`;
+    
+    const response = await fetch(url);
+    const data = await response.json();
+
+    console.log(`[GOOGLE PLACES] Details API Status: ${data.status}`);
+
+    if (data.status === 'OK' && data.result) {
+      const result = {
+        placeId: data.result.place_id,
+        name: data.result.name,
+        address: data.result.formatted_address
+      };
+      
+      console.log(`[GOOGLE PLACES] Retrieved details for: ${result.name}`);
+      return result;
+    } else {
+      console.log(`[GOOGLE PLACES] Failed to get details: ${data.error_message || 'Place not found'}`);
+      throw new Error(data.error_message || 'Place not found');
+    }
+  } catch (error) {
+    console.error('Google Places Details API error:', error);
+    throw error;
+  }
 }
 
 /**
