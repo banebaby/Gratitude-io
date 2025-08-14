@@ -12,6 +12,7 @@ import { getProFeatures, isProUser, canAccessFeature, requireProFeature } from "
 import { getUserEntitlements } from "@shared/entitlements";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { generateReviewSuggestion, validateSimilarity } from "./review-templates";
+import { notificationService } from "./notification-service";
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -402,7 +403,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Return settings or defaults
       const settings = {
         emailNotifications: userSettings?.emailNotifications ?? true,
-        publicProfile: userSettings?.publicProfile ?? false,
+        smsNotifications: userSettings?.smsNotifications ?? false,
+        phoneNumber: userSettings?.phoneNumber ?? '',
+        autoApproveEnabled: userSettings?.autoApproveEnabled ?? false,
         twoFactorEnabled: userSettings?.twoFactorEnabled ?? false,
       };
       
@@ -445,8 +448,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'Pro subscription required for 2FA' });
       }
 
-      const speakeasy = require('speakeasy');
-      const qrcode = require('qrcode');
+      const speakeasy = await import('speakeasy');
+      const qrcode = await import('qrcode');
       
       // Generate secret
       const secret = speakeasy.generateSecret({
@@ -485,7 +488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'Pro subscription required for 2FA' });
       }
 
-      const speakeasy = require('speakeasy');
+      const speakeasy = await import('speakeasy');
       
       // Verify the token
       const verified = speakeasy.totp.verify({
@@ -529,7 +532,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: '2FA is not enabled' });
       }
 
-      const speakeasy = require('speakeasy');
+      const speakeasy = await import('speakeasy');
       
       // Verify the token
       const verified = speakeasy.totp.verify({
@@ -982,7 +985,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         note: req.body.note || null,
         rating: req.body.rating || null,
         reviewText: req.body.reviewText || null,
-        // CRITICAL: Tips should be 'completed' so they show in tip management for approval
+        // Auto-approve based on user settings, otherwise needs manual approval
         status: 'completed', // Payment is complete, now needs worker approval
         verificationStatus: 'pending', // Requires manual verification
         verificationSource: 'manual', // All tips require manual verification
@@ -993,9 +996,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const newTip = await storage.createTip(tipData);
+
+      // Check if auto-approve is enabled
+      const profile = await storage.getProfileById(profileId);
+      if (profile) {
+        const userSettings = await storage.getUserSettings(profile.userId);
+        if (userSettings?.autoApproveEnabled) {
+          // Auto-approve the tip
+          await storage.approveTip(newTip.id, 'auto_approve');
+        }
+      }
       
       // CRITICAL: Update analytics for real-time dashboard synchronization
       await storage.updateAnalyticsForTip(profileId, newTip);
+
+      // Send real-world notifications for new tip
+      try {
+        if (profile) {
+          const userSettings = await storage.getUserSettings(profile.userId);
+          const tipAmount = parseFloat(amount);
+          const tipperName = req.body.customerName || 'Someone';
+          const tipMessage = `New $${tipAmount.toFixed(2)} tip received from ${tipperName}!`;
+          
+          // Send SMS notification if enabled
+          if (userSettings?.smsNotifications && userSettings?.phoneNumber && userSettings?.emailNotifications) {
+            await notificationService.sendSMS(userSettings.phoneNumber, tipMessage);
+          }
+          
+          // Send email notification if enabled
+          if (userSettings?.emailNotifications) {
+            const user = await storage.getUser(profile.userId);
+            if (user?.email) {
+              const emailSubject = 'New Tip Received - Gratitude.io';
+              const emailBody = `You received a $${tipAmount.toFixed(2)} tip from ${tipperName}!\n\n${req.body.note ? `Message: ${req.body.note}\n\n` : ''}Login to your dashboard to view details and manage your tips.\n\nThank you for using Gratitude.io!`;
+              await notificationService.sendEmail(user.email, emailSubject, emailBody);
+            }
+          }
+        }
+      } catch (notificationError) {
+        console.error('Failed to send tip notification:', notificationError);
+        // Don't fail the tip creation if notifications fail
+      }
       
       res.status(201).json(newTip);
     } catch (error) {

@@ -25,7 +25,9 @@ export default function AccountSettings() {
 
   const [settings, setSettings] = useState({
     emailNotifications: true,
-    publicProfile: false,
+    smsNotifications: false,
+    phoneNumber: '',
+    autoApproveEnabled: false,
     twoFactorEnabled: false,
   });
 
@@ -76,7 +78,9 @@ export default function AccountSettings() {
     if (userSettings) {
       setSettings({
         emailNotifications: (userSettings as any).emailNotifications ?? true,
-        publicProfile: (userSettings as any).publicProfile ?? false,
+        smsNotifications: (userSettings as any).smsNotifications ?? false,
+        phoneNumber: (userSettings as any).phoneNumber ?? '',
+        autoApproveEnabled: (userSettings as any).autoApproveEnabled ?? false,
         twoFactorEnabled: (userSettings as any).twoFactorEnabled ?? false,
       });
     }
@@ -367,8 +371,11 @@ export default function AccountSettings() {
             <div className="space-y-4">
               <div className="flex items-center justify-between py-3 border-b border-white/10">
                 <div>
-                  <h3 className="text-white font-medium">Email Notifications</h3>
-                  <p className="text-slate-400 text-sm">Receive updates about tips and earnings</p>
+                  <h3 className="text-white font-medium flex items-center">
+                    <Mail className="w-4 h-4 mr-2" />
+                    Email to SMS Notifications
+                  </h3>
+                  <p className="text-slate-400 text-sm">Receive instant notifications about new tips</p>
                 </div>
                 <button
                   onClick={() => toggleSetting('emailNotifications')}
@@ -385,23 +392,70 @@ export default function AccountSettings() {
                   />
                 </button>
               </div>
+
+              {settings.emailNotifications && (
+                <div className="ml-6 space-y-3 p-4 bg-emerald-500/5 border border-emerald-400/20 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-white font-medium flex items-center">
+                        <Smartphone className="w-4 h-4 mr-2" />
+                        SMS Notifications
+                      </h4>
+                      <p className="text-slate-400 text-sm">Get instant SMS alerts for new tips</p>
+                    </div>
+                    <button
+                      onClick={() => toggleSetting('smsNotifications')}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                        settings.smsNotifications 
+                          ? 'bg-gradient-to-r from-emerald-500 to-teal-500' 
+                          : 'bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.smsNotifications ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  
+                  {settings.smsNotifications && (
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Phone Number
+                      </label>
+                      <Input
+                        type="tel"
+                        placeholder="+1 (555) 123-4567"
+                        value={settings.phoneNumber}
+                        onChange={(e) => {
+                          const newSettings = { ...settings, phoneNumber: e.target.value };
+                          setSettings(newSettings);
+                          updateSettingsMutation.mutate(newSettings);
+                        }}
+                        className="bg-white/5 border-white/10 text-white placeholder-slate-400"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               
               <div className="flex items-center justify-between py-3">
                 <div>
-                  <h3 className="text-white font-medium">Public Profile</h3>
-                  <p className="text-slate-400 text-sm">Allow your tip page to be discovered</p>
+                  <h3 className="text-white font-medium">Auto-Approve Tips</h3>
+                  <p className="text-slate-400 text-sm">Automatically approve incoming tips without manual review</p>
                 </div>
                 <button
-                  onClick={() => toggleSetting('publicProfile')}
+                  onClick={() => toggleSetting('autoApproveEnabled')}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    settings.publicProfile 
+                    settings.autoApproveEnabled 
                       ? 'bg-gradient-to-r from-emerald-500 to-teal-500' 
                       : 'bg-slate-600'
                   }`}
                 >
                   <span
                     className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      settings.publicProfile ? 'translate-x-6' : 'translate-x-1'
+                      settings.autoApproveEnabled ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />
                 </button>
@@ -416,9 +470,61 @@ export default function AccountSettings() {
               Security & Privacy
             </h2>
             <div className="space-y-4">
-              <div className="p-4 bg-emerald-500/10 border border-emerald-400/30 rounded-lg">
+              {/* Two-Factor Authentication */}
+              <div className="p-4 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-400/30 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center">
+                    <Key className="w-5 h-5 text-emerald-400 mr-3" />
+                    <div>
+                      <h3 className="text-white font-medium">Two-Factor Authentication</h3>
+                      <p className="text-slate-400 text-sm">
+                        {settings.twoFactorEnabled 
+                          ? "Your account is protected with 2FA" 
+                          : `Secure your account with 2FA ${entitlements?.isPro ? "" : "(Pro feature)"}`
+                        }
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {settings.twoFactorEnabled && (
+                      <span className="px-2 py-1 bg-emerald-500/20 text-emerald-400 text-xs rounded-full flex items-center">
+                        <CheckCircle className="w-3 h-3 mr-1" />
+                        Enabled
+                      </span>
+                    )}
+                    <Button
+                      onClick={() => {
+                        if (!entitlements?.isPro) {
+                          toast({
+                            title: "Pro Feature",
+                            description: "Two-factor authentication is available for Pro users",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        if (settings.twoFactorEnabled) {
+                          setShow2FADisable(true);
+                        } else {
+                          setup2FAMutation.mutate();
+                        }
+                      }}
+                      variant={settings.twoFactorEnabled ? "destructive" : "default"}
+                      size="sm"
+                      disabled={!entitlements?.isPro}
+                      className={settings.twoFactorEnabled 
+                        ? "bg-red-600 hover:bg-red-700 text-white"
+                        : "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white"
+                      }
+                    >
+                      {settings.twoFactorEnabled ? "Disable" : "Enable"} 2FA
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 bg-amber-500/10 border border-amber-400/30 rounded-lg">
                 <div className="flex items-center">
-                  <Shield className="w-5 h-5 text-emerald-400 mr-3" />
+                  <AlertTriangle className="w-5 h-5 text-amber-400 mr-3" />
                   <div>
                     <h3 className="text-emerald-300 font-medium">Account Secured</h3>
                     <p className="text-emerald-200/70 text-sm">Your account is protected with Replit authentication</p>

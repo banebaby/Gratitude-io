@@ -312,8 +312,12 @@ export const monthlyGoals = pgTable("monthly_goals", {
 // User settings table
 export const userSettings = pgTable("user_settings", {
   userId: varchar("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  // Notification settings
   emailNotifications: boolean("email_notifications").default(true),
-  publicProfile: boolean("public_profile").default(false),
+  smsNotifications: boolean("sms_notifications").default(false),
+  phoneNumber: varchar("phone_number", { length: 20 }), // User's phone number for SMS
+  // Account settings
+  autoApproveEnabled: boolean("auto_approve_enabled").default(false), // Auto-approve tips instead of manual review
   // 2FA settings (Pro only)
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   twoFactorSecret: varchar("two_factor_secret", { length: 32 }), // Base32 secret for TOTP
