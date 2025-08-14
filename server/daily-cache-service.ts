@@ -108,7 +108,7 @@ export class DailyCacheService {
       
       profileTips.forEach(tip => {
         // Only count verified and approved tips
-        if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+        if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
           return;
         }
         
@@ -196,7 +196,7 @@ export class DailyCacheService {
       for (const profile of profiles) {
         const profileTips = await storage.getProfileTips(profile.id);
         const dayFilteredTips = profileTips.filter(tip => {
-          if (!tip.createdAt || tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (!tip.createdAt || tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return false;
           }
           
@@ -300,19 +300,6 @@ export class DailyCacheService {
       methodData: freshData.methodData,     // Always fresh for accurate breakdowns
       hourlyData: freshData.hourlyData      // Always fresh for accurate patterns
     };
-  }
-
-  /**
-   * Invalidate user's analytics cache
-   */
-  async invalidateUserCache(userId: string): Promise<void> {
-    try {
-      await db.delete(dailyAnalyticsCache)
-        .where(eq(dailyAnalyticsCache.userId, userId));
-      console.log(`Analytics cache invalidated for user ${userId}`);
-    } catch (error) {
-      console.error('Cache invalidation error:', error);
-    }
   }
 
   /**

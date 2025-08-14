@@ -254,7 +254,7 @@ export class PostgreSQLStorage implements IStorage {
     const result = await db.select().from(tips)
       .where(eq(tips.profileId, profileId));
       
-    const verifiedTips = result.filter(tip => tip.verificationStatus === 'verified' && tip.status === 'approved');
+    const verifiedTips = result.filter(tip => tip.verificationStatus === 'verified' || tip.status === 'approved');
     const totalEarnings = verifiedTips.reduce((sum, tip) => sum + parseFloat(tip.amount.toString()), 0);
     const totalTips = verifiedTips.length;
     const averageTip = totalTips > 0 ? totalEarnings / totalTips : 0;
@@ -296,7 +296,7 @@ export class PostgreSQLStorage implements IStorage {
   }> {
     const scans = await this.getQrScansByProfile(profileId);
     const tips = await this.getTipsByProfile(profileId);
-    const verifiedTips = tips.filter(tip => tip.verificationStatus === 'verified' && tip.status === 'approved');
+    const verifiedTips = tips.filter(tip => tip.verificationStatus === 'verified' || tip.status === 'approved');
     
     return {
       totalScans: scans.length,
@@ -513,7 +513,7 @@ export class PostgreSQLStorage implements IStorage {
     const monthAgo = new Date();
     monthAgo.setMonth(monthAgo.getMonth() - 1);
     const verifiedApprovedTips = allTips.filter(tip => 
-      (tip.verificationStatus === 'verified' && tip.status === 'approved') && 
+      (tip.verificationStatus === 'verified' || tip.status === 'approved') && 
       tip.approvedAt &&
       new Date(tip.createdAt || '') >= monthAgo
     );

@@ -85,39 +85,36 @@ export default function Analytics() {
     refetchOnWindowFocus: true
   });
 
-  // Memoized computed data - NO DEFAULT VALUES to prevent showing wrong data
+  // Memoized computed data for performance optimization with proper typing
   const data = useMemo(() => {
-    if (!analyticsData) {
-      return {
-        totalEarnings: 0,
-        todayEarnings: 0,
-        totalTips: 0,
-        avgTip: 0,
-        conversionRate: 0,
-        topHour: null,
-        topDay: null,
-        weeklyGrowth: 0,
-        qrScans: 0,
-        pendingApprovals: 0,
-        approvedCount: 0,
-        recentActivity: [],
-        earningsData: [],
-        paymentMethods: { venmo: 0, cashapp: 0, zelle: 0 }
-      };
-    }
+    const defaultData = {
+      totalEarnings: 0,
+      todayEarnings: 0,
+      totalTips: 0,
+      avgTip: 0,
+      conversionRate: 0,
+      topHour: '8 PM',
+      topDay: 'Friday',
+      weeklyGrowth: 0,
+      qrScans: 0,
+      pendingApprovals: 0,
+      approvedCount: 0,
+      recentActivity: [],
+      earningsData: [],
+      paymentMethods: { venmo: 0, cashapp: 0, zelle: 0 }
+    };
     
-    return analyticsData;
+    return analyticsData ? { ...defaultData, ...analyticsData } : defaultData;
   }, [analyticsData]);
 
   // Performance optimization - memoized calculations optimized for 1000+ users
   const performanceMetrics = useMemo(() => {
-    const totalScans = (data as any)?.qrScans || 0;
-    const totalTips = (data as any)?.totalTips || 0;
-    const totalEarnings = (data as any)?.totalEarnings || 0;
+    const totalScans = data.qrScans || 0;
+    const totalTips = data.totalTips || 0;
     // CRITICAL FIX: Cap conversion rate at 100% to prevent 10000% values
     const rawConversionRate = totalScans > 0 ? (totalTips / totalScans) * 100 : 0;
     const conversionRate = Math.min(rawConversionRate, 100).toFixed(1);
-    const avgTipAmount = totalTips > 0 ? (totalEarnings / totalTips).toFixed(2) : '0.00';
+    const avgTipAmount = totalTips > 0 ? (data.totalEarnings / totalTips).toFixed(2) : '0.00';
     
     return {
       conversionRate: `${conversionRate}%`,
@@ -125,32 +122,82 @@ export default function Analytics() {
       totalScans,
       totalTips
     };
-  }, [(data as any)?.qrScans, (data as any)?.totalTips, (data as any)?.totalEarnings]);
+  }, [data.qrScans, data.totalTips, data.totalEarnings]);
 
   // Enhanced Quick Insights calculations - optimized for high performance
   const quickInsights = useMemo(() => {
     const earningsArray = Array.isArray(earningsData) ? earningsData : 
-                         Array.isArray((data as any)?.earningsData) ? (data as any).earningsData : [];
+                         Array.isArray(data.earningsData) ? data.earningsData : [];
     
-    // Best day from backend data only
-    const bestDay = (data as any)?.topDay || 'Loading...';
+    // Robust best day calculation
+    const bestDay = (() => {
+      if (!data?.topDay || data.topDay === 'N/A') {
+        // Fallback calculation from earnings data if backend doesn't provide it
+        const dayEarnings = new Map();
+        earningsArray.forEach(item => {
+          const dayName = new Date(item.date).toLocaleDateString('en-US', { weekday: 'long' });
+          dayEarnings.set(dayName, (dayEarnings.get(dayName) || 0) + item.amount);
+        });
+        
+        let maxEarnings = 0;
+        let bestDayName = 'N/A';
+        dayEarnings.forEach((earnings, dayName) => {
+          if (earnings > maxEarnings) {
+            maxEarnings = earnings;
+            bestDayName = dayName;
+          }
+        });
+        
+        return bestDayName;
+      }
+      return data.topDay;
+    })();
 
     // Accurate average per day calculation
     const avgPerDay = (() => {
-      const daysWithEarnings = earningsArray.filter((item: any) => item.amount > 0).length;
-      const totalEarnings = (data as any)?.totalEarnings || 0;
+      const daysWithEarnings = earningsArray.filter(item => item.amount > 0).length;
+      const totalEarnings = data?.totalEarnings || 0;
       return daysWithEarnings > 0 ? totalEarnings / daysWithEarnings : 0;
     })();
 
-    // Peak hour from backend data only
-    const peakHour = (data as any)?.topHour || 'Loading...';
+    // Robust peak hour formatting with proper 12-hour conversion
+    const peakHour = (() => {
+      const topHour = data?.topHour;
+      if (!topHour || topHour === 'N/A') return 'N/A';
+      
+      // If it's already in the correct format (contains AM/PM), return as is
+      if (topHour.includes('AM') || topHour.includes('PM')) return topHour;
+      
+      // If it's military time format (like "23:00"), convert it
+      if (topHour.includes(':')) {
+        const [hourStr] = topHour.split(':');
+        const hour = parseInt(hourStr, 10);
+        if (!isNaN(hour) && hour >= 0 && hour <= 23) {
+          if (hour === 0) return '12 AM';
+          if (hour === 12) return '12 PM';
+          if (hour < 12) return `${hour} AM`;
+          return `${hour - 12} PM`;
+        }
+      }
+      
+      // Handle pure number format (like "23" instead of "23:00")
+      const hourNum = parseInt(topHour, 10);
+      if (!isNaN(hourNum) && hourNum >= 0 && hourNum <= 23) {
+        if (hourNum === 0) return '12 AM';
+        if (hourNum === 12) return '12 PM';
+        if (hourNum < 12) return `${hourNum} AM`;
+        return `${hourNum - 12} PM`;
+      }
+      
+      return topHour;
+    })();
 
     return {
       bestDay,
       avgPerDay,
       peakHour
     };
-  }, [earningsData, (data as any)?.earningsData, (data as any)?.totalEarnings, (data as any)?.topDay, (data as any)?.topHour]);
+  }, [earningsData, data?.earningsData, data?.totalEarnings, data?.topDay, data?.topHour]);
 
   // Performance optimization with background prefetching
   useEffect(() => {
@@ -306,9 +353,9 @@ export default function Analytics() {
                 </div>
                 <div className="space-y-1 md:space-y-2">
                   <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
-                    ${(data as any)?.totalEarnings?.toFixed(2) || '0.00'}
+                    ${data.totalEarnings.toFixed(2)}
                   </p>
-                  <p className="text-xs md:text-sm text-slate-400">From {(data as any)?.totalTips || 0} tips</p>
+                  <p className="text-xs md:text-sm text-slate-400">From {data.totalTips} tips</p>
                 </div>
               </div>
             </div>
@@ -325,7 +372,7 @@ export default function Analytics() {
                 </div>
                 <div className="space-y-1 md:space-y-2">
                   <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
-                    ${(data as any)?.avgTip?.toFixed(2) || '0.00'}
+                    ${data.avgTip.toFixed(2)}
                   </p>
                   <p className="text-xs md:text-sm text-slate-400">Per tip</p>
                 </div>
@@ -345,7 +392,7 @@ export default function Analytics() {
                 <div className="space-y-1 md:space-y-2">
                   {isPro ? (
                     <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words">
-                      {(data as any)?.qrScans?.toLocaleString() || '0'}
+                      {data.qrScans.toLocaleString()}
                     </p>
                   ) : (
                     <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/40 break-words">
@@ -370,7 +417,7 @@ export default function Analytics() {
                 <div className="space-y-1 md:space-y-2">
                   {isPro ? (
                     <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white break-words" data-testid="text-peak-hour">
-                      {(data as any)?.topHour || 'Loading...'}
+                      {data.topHour || 'N/A'}
                     </p>
                   ) : (
                     <p className="text-xl md:text-2xl lg:text-3xl font-bold text-white/40 break-words">
@@ -411,7 +458,7 @@ export default function Analytics() {
               transition={{ delay: 0.1 }}
             >
               <EarningsChart 
-                data={Array.isArray(earningsData) ? earningsData : (Array.isArray((data as any)?.earningsData) ? (data as any).earningsData : [])} 
+                data={Array.isArray(earningsData) ? earningsData : (Array.isArray(data.earningsData) ? data.earningsData : [])} 
                 timeframe={timeframe}
               />
             </motion.div>
@@ -450,7 +497,7 @@ export default function Analytics() {
             {/* Monthly Goal Widget - Only show once */}
             {isPro ? (
               <MonthlyGoalWidget 
-                totalEarnings={(data as any)?.totalEarnings || 0}
+                totalEarnings={data?.totalEarnings || 0}
                 className="w-full"
               />
             ) : (
