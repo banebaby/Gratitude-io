@@ -1462,7 +1462,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         profileTips.forEach(tip => {
           // CRITICAL: Only count verified and approved tips in analytics
-          if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return; // Skip unverified or unapproved tips
           }
           
@@ -1718,7 +1718,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         profileTips.forEach(tip => {
           // CRITICAL: Only count verified AND approved tips in heatmap
-          if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return;
           }
           

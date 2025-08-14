@@ -108,7 +108,7 @@ export class DailyCacheService {
       
       profileTips.forEach(tip => {
         // Only count verified and approved tips
-        if (tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+        if (tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
           return;
         }
         
@@ -196,7 +196,7 @@ export class DailyCacheService {
       for (const profile of profiles) {
         const profileTips = await storage.getProfileTips(profile.id);
         const dayFilteredTips = profileTips.filter(tip => {
-          if (!tip.createdAt || tip.verificationStatus !== 'verified' || tip.status !== 'approved') {
+          if (!tip.createdAt || tip.verificationStatus !== 'approved' || tip.status !== 'approved') {
             return false;
           }
           
