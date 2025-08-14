@@ -14,6 +14,7 @@ import {
   CreditCard, Crown, Wallet, Smartphone, ExternalLink, Banknote, TrendingUp,
   Globe
 } from 'lucide-react';
+import { processGoogleMapsUrl } from '@/lib/googleMapsHelper';
 import { useToast } from '@/hooks/use-toast';
 
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -727,7 +728,12 @@ export default function TipPage() {
                     <div className="flex items-center justify-center gap-3">
                       {profile.googleReviewUrl && (
                         <Button
-                          onClick={() => window.open(profile.googleReviewUrl, '_blank')}
+                          onClick={() => {
+                            // CRITICAL FIX: Process Google Maps URL through helper to get direct review URL
+                            const result = processGoogleMapsUrl(profile.googleReviewUrl);
+                            const reviewUrl = result.isValid ? result.reviewUrl : profile.googleReviewUrl;
+                            window.open(reviewUrl, '_blank');
+                          }}
                           className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
                         >
                           <Globe className="w-4 h-4" />
