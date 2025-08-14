@@ -303,6 +303,19 @@ export class DailyCacheService {
   }
 
   /**
+   * Invalidate user's analytics cache
+   */
+  async invalidateUserCache(userId: string): Promise<void> {
+    try {
+      await db.delete(dailyAnalyticsCache)
+        .where(eq(dailyAnalyticsCache.userId, userId));
+      console.log(`Analytics cache invalidated for user ${userId}`);
+    } catch (error) {
+      console.error('Cache invalidation error:', error);
+    }
+  }
+
+  /**
    * Get empty analytics structure
    */
   private getEmptyAnalytics(): DailyCacheData {

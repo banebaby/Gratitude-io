@@ -120,6 +120,13 @@ export function registerTipApprovalRoutes(app: Express) {
         approvedAt: new Date(),
       });
 
+      // CRITICAL: Invalidate analytics cache to force fresh calculation
+      const { dailyCacheService } = await import('../daily-cache-service');
+      const profile = await storage.getProfile(tip.profileId);
+      if (profile) {
+        await dailyCacheService.invalidateUserCache(profile.userId);
+      }
+
       res.json({ success: true, message: 'Tip approved successfully' });
     } catch (error) {
       console.error('Tip approval error:', error);
@@ -158,6 +165,13 @@ export function registerTipApprovalRoutes(app: Express) {
         status: 'rejected',
         rejectedAt: new Date(),
       });
+
+      // CRITICAL: Invalidate analytics cache to force fresh calculation
+      const { dailyCacheService } = await import('../daily-cache-service');
+      const profile = await storage.getProfile(tip.profileId);
+      if (profile) {
+        await dailyCacheService.invalidateUserCache(profile.userId);
+      }
 
       res.json({ success: true, message: 'Tip rejected successfully' });
     } catch (error) {
@@ -223,6 +237,33 @@ export function registerTipApprovalRoutes(app: Express) {
         }
       }
 
+      // CRITICAL: Invalidate analytics cache for all affected users
+      const { dailyCacheService } = await import('../daily-cache-service');
+      const successfulTips = results.filter(r => r.success).map(r => r.tipId);
+      const uniqueProfileIds = new Set<string>();
+      
+      for (const tipId of successfulTips) {
+        try {
+          const tip = await storage.getTip(tipId);
+          if (tip) {
+            uniqueProfileIds.add(tip.profileId);
+          }
+        } catch (error) {
+          console.error(`Failed to get tip ${tipId} for cache invalidation:`, error);
+        }
+      }
+      
+      for (const profileId of uniqueProfileIds) {
+        try {
+          const profile = await storage.getProfile(profileId);
+          if (profile) {
+            await dailyCacheService.invalidateUserCache(profile.userId);
+          }
+        } catch (error) {
+          console.error(`Failed to invalidate cache for profile ${profileId}:`, error);
+        }
+      }
+
       res.json({ 
         success: true, 
         message: `Processed ${tipIds.length} tips`,
@@ -274,8 +315,8 @@ export function registerTipApprovalRoutes(app: Express) {
           }
           break;
         case 'zelle':
-          if (profile.zelleHandle) {
-            paymentLink = `Zelle: ${profile.zelleHandle} - Amount: $${amount.toFixed(2)}`;
+          if (profile.zelleInfo) {
+            paymentLink = `Zelle: ${profile.zelleInfo} - Amount: $${amount.toFixed(2)}`;
           }
           break;
         case 'stripe':

@@ -636,11 +636,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Update tip with reminder info
+      // Update tip with reminder info  
       await storage.updateTip(tipId, {
         reminderSentAt: new Date(),
         reminderCount: (tip.reminderCount || 0) + 1
-      });
+      } as any);
       
       res.json({ 
         success: true, 
