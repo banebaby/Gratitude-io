@@ -116,9 +116,6 @@ export interface IStorage {
 
 // Production-ready PostgreSQL storage implementation
 export class PostgreSQLStorage implements IStorage {
-  constructor() {
-    // Initialize database connection - already handled by db.ts
-  }
 
   // User operations using real PostgreSQL
   async getUser(id: string): Promise<User | undefined> {
@@ -563,22 +560,15 @@ export class PostgreSQLStorage implements IStorage {
   }
 
   async updateAnalyticsForTip(profileId: string, tip: Tip): Promise<void> {
-    // Real-time analytics update - log for production monitoring
     console.log(`Analytics updated for profile ${profileId}, tip ${tip.id}: $${tip.amount}`);
-    
-    // In a production system, this would trigger:
-    // - Cache invalidation for profile analytics
-    // - Real-time dashboard updates via WebSocket
-    // - Notification to worker about new tip
   }
 
   async recalculateProfileAnalytics(profileId: string): Promise<void> {
-    // Recalculate analytics for profile - production implementation
     const tips = await this.getTipsByProfile(profileId);
     const approvedTips = tips.filter(tip => tip.status === 'approved' && tip.verificationStatus === 'verified');
     const totalEarnings = approvedTips.reduce((sum, tip) => sum + parseFloat(tip.amount.toString()), 0);
     
-    console.log(`Analytics recalculated for profile ${profileId}: ${approvedTips.length} approved ($${totalEarnings}), ${tips.length - approvedTips.length} pending ($${tips.filter(t => t.status === 'pending').reduce((sum, tip) => sum + parseFloat(tip.amount.toString()), 0)})`);
+    console.log(`Analytics recalculated for profile ${profileId}: ${approvedTips.length} approved ($${totalEarnings}), ${tips.length - approvedTips.length} pending`);
   }
   
 
@@ -706,30 +696,27 @@ export class PostgreSQLStorage implements IStorage {
 
   // Additional methods implementation
   async updateTipStatus(tipId: string, status: string, completedAt?: Date): Promise<void> {
-    const tip = this.tips.get(tipId);
-    if (tip) {
-      tip.status = status;
-      if (completedAt) {
-        tip.createdAt = completedAt;
-      }
-      this.tips.set(tipId, tip);
-    }
+    await db.update(tips)
+      .set({ 
+        status, 
+        ...(completedAt && { processedAt: completedAt })
+      })
+      .where(eq(tips.id, tipId));
   }
 
   async getUserProfiles(userId: string): Promise<Profile[]> {
-    const profiles = Array.from(this.profiles.values()).filter(profile => profile.userId === userId);
-    return profiles;
+    return await db.select().from(profiles).where(eq(profiles.userId, userId));
   }
 
   async getTip(tipId: string): Promise<Tip | undefined> {
-    return this.tips.get(tipId);
+    const result = await db.select().from(tips).where(eq(tips.id, tipId)).limit(1);
+    return result[0];
   }
   
   async updateTip(tipId: string, updates: Partial<Tip>): Promise<void> {
-    const tip = this.tips.get(tipId);
-    if (tip) {
-      this.tips.set(tipId, { ...tip, ...updates });
-    }
+    await db.update(tips)
+      .set(updates)
+      .where(eq(tips.id, tipId));
   }
 
   async trackEvent(eventData: any): Promise<{ id: string }> {
@@ -1097,5 +1084,8 @@ export class PostgreSQLStorage implements IStorage {
   }
 }
 
+// Import clean implementation
+import { PostgreSQLStorage as CleanPostgreSQLStorage } from './storage-clean';
+
 // Export the storage instance
-export const storage = new PostgreSQLStorage();
+export const storage = new CleanPostgreSQLStorage();

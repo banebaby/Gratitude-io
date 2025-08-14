@@ -124,78 +124,26 @@ export class PaymentLauncher {
     onFallback?.();
   }
 
-  private static async attemptAppLaunch(url: string, timeout: number = 3000): Promise<boolean> {
-    return new Promise((resolve) => {
-      let launched = false;
-      
-      // Track visibility changes to detect app launch
-      const handleVisibilityChange = () => {
-        if (document.hidden && !launched) {
-          launched = true;
-          resolve(true);
-          cleanup();
-        }
-      };
-
-      // Track focus loss (another indicator of app launch)
-      const handleBlur = () => {
-        if (!launched) {
-          launched = true;
-          resolve(true);
-          cleanup();
-        }
-      };
-
-      const cleanup = () => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-        window.removeEventListener('blur', handleBlur);
-        if (this.visibilityCheckTimeout) {
-          clearTimeout(this.visibilityCheckTimeout);
-          this.visibilityCheckTimeout = null;
-        }
-      };
-
-      // Set up listeners
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      window.addEventListener('blur', handleBlur);
-
-      // Launch the app
+  private static async attemptAppLaunch(url: string, timeout: number = 2000): Promise<boolean> {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    
+    if (isMobile) {
+      // For mobile, direct navigation works better and avoids popup blocking
       try {
-        if (url.startsWith('http')) {
-          window.location.href = url;
-        } else {
-          // For deep links, try iframe method first, then direct location
-          const iframe = document.createElement('iframe');
-          iframe.style.display = 'none';
-          iframe.src = url;
-          document.body.appendChild(iframe);
-          
-          // Fallback to direct location change
-          setTimeout(() => {
-            if (!launched) {
-              window.location.href = url;
-            }
-          }, 500);
-          
-          // Clean up iframe
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 2000);
-        }
-      } catch (e) {
-        // App launch attempt failed
+        window.location.href = url;
+        return true;
+      } catch (error) {
+        return false;
       }
+    }
 
-      // Timeout fallback
-      this.visibilityCheckTimeout = setTimeout(() => {
-        if (!launched) {
-          resolve(false);
-          cleanup();
-        }
-      }, timeout);
-    });
+    // For desktop, use window.open in user gesture context
+    try {
+      const newWindow = window.open(url, '_blank');
+      return newWindow !== null;
+    } catch (error) {
+      return false;
+    }
   }
 
   private static fallbackToWebsite(method: PaymentMethod, amount: string) {

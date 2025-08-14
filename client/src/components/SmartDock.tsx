@@ -74,7 +74,7 @@ export function SmartDock({
         color: 'bg-blue-600',
         available: !!venmoHandle && isMobile,
         recommended: isMobile && !!venmoHandle,
-        deepLink: venmoHandle ? `venmo://paycharge?txn=pay&recipients=${venmoHandle}&amount=${amount}&note=Tip` : undefined
+        deepLink: venmoHandle ? `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(venmoHandle.replace('@', ''))}&amount=${amount.toFixed(2)}&note=${encodeURIComponent('Tip for great service')}` : undefined
       },
       {
         id: 'cashapp',
@@ -82,7 +82,7 @@ export function SmartDock({
         icon: DollarSign,
         color: 'bg-green-500',
         available: !!cashappHandle && isMobile,
-        deepLink: cashappHandle ? `cashme://${cashappHandle}/${amount}` : undefined
+        deepLink: cashappHandle ? `https://cash.app/$${encodeURIComponent(cashappHandle.replace('$', ''))}/${amount.toFixed(2)}` : undefined
       },
       {
         id: 'zelle',
@@ -90,7 +90,7 @@ export function SmartDock({
         icon: Zap,
         color: 'bg-purple-500',
         available: !!zelleHandle,
-        deepLink: isIOS && zelleHandle ? `zelle://send?recipient=${zelleHandle}&amount=${amount}` : undefined
+        deepLink: zelleHandle ? `https://enroll.zellepay.com/qr-codes?data=${encodeURIComponent(`${zelleHandle},${amount.toFixed(2)},USD,Tip`)}` : undefined
       }
     ];
 
@@ -139,30 +139,16 @@ export function SmartDock({
     setIsProcessing(true);
 
     if (method.deepLink && isMobile) {
-      // Try to open the app
-      const link = document.createElement('a');
-      link.href = method.deepLink;
-      link.click();
-      
-      // Set up fallback to app store if app doesn't open
-      setTimeout(() => {
-        if (document.visibilityState === 'visible') {
-          // App didn't open, show fallback
-          const fallbackUrl = method.id === 'venmo' 
-            ? 'https://venmo.com/' 
-            : method.id === 'cashapp'
-            ? 'https://cash.app/'
-            : 'https://www.zellepay.com/';
-          window.open(fallbackUrl, '_blank');
-        }
-      }, 1000);
+      // Direct navigation without popup to avoid Chrome blocking
+      window.location.href = method.deepLink;
+      return; // Exit early since we're navigating away
     }
 
-    // Always proceed with payment selection
+    // Always proceed with payment selection for non-mobile or non-deep-link methods
     setTimeout(() => {
       onPaymentMethodSelected(method.id, amount);
       setIsProcessing(false);
-    }, 1500);
+    }, 100);
   };
 
   const getMethodDescription = (method: PaymentMethod) => {
