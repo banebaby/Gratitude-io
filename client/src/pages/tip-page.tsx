@@ -28,9 +28,12 @@ export default function TipPage() {
   const [selectedAmount, setSelectedAmount] = useState<number>(0);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [selectedPayment, setSelectedPayment] = useState<string>('');
-  const [tipperInfo, setTipperInfo] = useState<{name: string; contact: string; contactType: 'email' | 'phone'} | null>(null);
+  const [tipperInfo, setTipperInfo] = useState<{name: string; contact: string; contactType: 'email' | 'phone'; optIn: boolean} | null>(null);
   const [rating, setRating] = useState<number>(5);
   const [showProUpgrade, setShowProUpgrade] = useState<boolean>(false);
+  // Generate consistent session ID for tip attempt persistence (B1)
+  const [sessionId] = useState(() => `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
+  const [currentTipId, setCurrentTipId] = useState<string | null>(null);
 
   
   const { data: profile, isLoading, error } = useQuery({
@@ -96,8 +99,40 @@ export default function TipPage() {
     }
   };
 
-  const handleTipperInfo = (info: {name: string; contact: string; contactType: 'email' | 'phone'}) => {
+  const handleTipperInfo = async (info: {name: string; contact: string; contactType: 'email' | 'phone'; optIn: boolean}) => {
     setTipperInfo(info);
+    
+    try {
+      // B3) Create tip attempt in database (idempotent)
+      const response = await fetch('/api/tips/attempt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: profile.id,
+          amount: selectedAmount,
+          paymentMethod: 'pending', // Will be updated when payment method is selected
+          sessionId,
+          tipperName: info.optIn ? info.name : null,
+          tipperContactMethod: info.optIn ? info.contactType : null,
+          tipperEmail: info.optIn && info.contactType === 'email' ? info.contact : null,
+          tipperPhone: info.optIn && info.contactType === 'phone' ? info.contact : null,
+          tipperOptIn: info.optIn,
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        setCurrentTipId(result.tip?.id);
+        toast({
+          title: "Information saved",
+          description: "Your tip details have been saved. You can safely refresh the page.",
+        });
+      }
+    } catch (error) {
+      console.error('Failed to save tip attempt:', error);
+      // Continue anyway - the app should still work without persistence
+    }
+    
     // Small delay to prevent UI crashes when transitioning
     setTimeout(() => {
       setCurrentStep('payment');
@@ -108,30 +143,45 @@ export default function TipPage() {
     setSelectedPayment(method);
     
     try {
-      // First, create the tip record
-      const tipData = {
-        profileId: profile.id,
-        amount: selectedAmount,
-        paymentMethod: method,
-        customerName: tipperInfo?.name,
-        customerEmail: tipperInfo?.contactType === 'email' ? tipperInfo?.contact : undefined,
-        customerPhone: tipperInfo?.contactType === 'phone' ? tipperInfo?.contact : undefined,
-        customerContactType: tipperInfo?.contactType,
-        rating: 5, // Default rating
-        status: 'pending',
-        verificationStatus: 'pending',
-        deviceInfo: { userAgent: navigator.userAgent },
-        sessionId: `session_${Date.now()}`
-      };
+      // Update existing tip attempt with payment method (B4)
+      if (currentTipId) {
+        await fetch(`/api/tips/${currentTipId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paymentMethod: method,
+            status: 'pending'
+          })
+        });
+      } else {
+        // Fallback: create new tip if attempt not found
+        const tipData = {
+          profileId: profile.id,
+          amount: selectedAmount,
+          paymentMethod: method,
+          customerName: tipperInfo?.name,
+          customerEmail: tipperInfo?.contactType === 'email' ? tipperInfo?.contact : undefined,
+          customerPhone: tipperInfo?.contactType === 'phone' ? tipperInfo?.contact : undefined,
+          customerContactType: tipperInfo?.contactType,
+          rating: 5, // Default rating
+          status: 'pending',
+          verificationStatus: 'pending',
+          deviceInfo: { userAgent: navigator.userAgent },
+          sessionId
+        };
 
-      const response = await fetch('/api/tips', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(tipData)
-      });
+        const response = await fetch('/api/tips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(tipData)
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to create tip record');
+        if (!response.ok) {
+          throw new Error('Failed to create tip record');
+        }
+        
+        const result = await response.json();
+        setCurrentTipId(result.id);
       }
 
       // Then open payment app
@@ -319,6 +369,8 @@ export default function TipPage() {
                 selectedAmount={selectedAmount}
                 onInfoSubmit={handleTipperInfo}
                 onBack={() => setCurrentStep('select')}
+                sessionId={sessionId}
+                profileId={profile?.id}
               />
             </motion.div>
           )}

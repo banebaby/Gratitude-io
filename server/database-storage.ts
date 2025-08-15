@@ -96,6 +96,27 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(tips.createdAt));
   }
 
+  // TIPPER-CONTACT: Get tip by session ID and profile ID for persistence
+  async getTipBySessionAndProfile(sessionId: string, profileId: string): Promise<Tip | undefined> {
+    const result = await db.select().from(tips)
+      .where(
+        and(
+          eq(tips.sessionId, sessionId),
+          eq(tips.profileId, profileId)
+        )
+      )
+      .limit(1);
+    return result[0];
+  }
+
+  // TIPPER-CONTACT: Get tip by session ID for form prefill
+  async getTipBySession(sessionId: string): Promise<Tip | undefined> {
+    const result = await db.select().from(tips)
+      .where(eq(tips.sessionId, sessionId))
+      .limit(1);
+    return result[0];
+  }
+
   async getProfileTips(profileId: string, limit = 50): Promise<Tip[]> {
     return await db.select().from(tips)
       .where(eq(tips.profileId, profileId))
@@ -160,8 +181,14 @@ export class DatabaseStorage implements IStorage {
     processedAt: Date;
     verificationStatus: string;
     verificationNotes: string;
-  }>): Promise<void> {
-    await db.update(tips).set(updates).where(eq(tips.id, tipId));
+    tipperName: string;
+    tipperContactMethod: string;
+    tipperEmail: string;
+    tipperPhoneE164: string;
+    tipperOptIn: boolean;
+  }>): Promise<Tip> {
+    const result = await db.update(tips).set(updates).where(eq(tips.id, tipId)).returning();
+    return result[0];
   }
 
   async deleteTip(tipId: string): Promise<void> {

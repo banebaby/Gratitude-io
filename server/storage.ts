@@ -73,6 +73,13 @@ export interface IStorage {
   trackImpression(data: any): Promise<{ id: string }>;
   getProfileAnalytics(profileId: string): Promise<any>;
   getUserByStripeCustomerId(stripeCustomerId: string): Promise<User | undefined>;
+  
+  // TIPPER-CONTACT methods from playbook
+  getTipBySession(sessionId: string): Promise<Tip | undefined>;
+  getTipBySessionAndProfile(sessionId: string, profileId: string): Promise<Tip | undefined>;
+  updateTip(tipId: string, updates: Partial<Tip>): Promise<Tip>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(userData: any): Promise<User>;
 
   // Tip verification methods - Production scale
   updateTipVerification(tipId: string, verificationStatus: string, notes?: string, disputeReason?: string, verificationSource?: string): Promise<void>;
@@ -397,6 +404,47 @@ export class PostgreSQLStorage implements IStorage {
   async upsertUserSettings(userId: string, settingsData: Partial<UserSettings>): Promise<UserSettings> {
     // Basic implementation - would need userSettings table
     throw new Error('User settings not implemented yet');
+  }
+
+  // TIPPER-CONTACT method implementations
+  async getTipBySession(sessionId: string): Promise<Tip | undefined> {
+    const result = await db.select().from(tips)
+      .where(eq(tips.sessionId, sessionId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getTipBySessionAndProfile(sessionId: string, profileId: string): Promise<Tip | undefined> {
+    const result = await db.select().from(tips)
+      .where(eq(tips.sessionId, sessionId))
+      .where(eq(tips.profileId, profileId))
+      .limit(1);
+    return result[0];
+  }
+
+  async updateTip(tipId: string, updates: Partial<Tip>): Promise<Tip> {
+    await db.update(tips)
+      .set(updates as any)
+      .where(eq(tips.id, tipId));
+    
+    const result = await db.select().from(tips)
+      .where(eq(tips.id, tipId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    return result[0];
+  }
+
+  async createUser(userData: any): Promise<User> {
+    const result = await db.insert(users)
+      .values(userData)
+      .returning();
+    return result[0];
   }
 
   // Tip verification and approval methods

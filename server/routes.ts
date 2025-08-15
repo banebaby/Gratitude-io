@@ -109,6 +109,102 @@ function verifyToken(token: string): { userId: string } | null {
   }
 }
 
+// B3) Unified tip confirmation function (emitTipConfirmed)
+async function emitTipConfirmed(tip: any) {
+  try {
+    // Send thank-you SMS if conditions are met
+    if (tip.tipperOptIn && tip.tipperPhoneE164 && !tip.thankyouSentAt) {
+      await sendThankYouSMS(tip);
+      
+      // Mark as sent (idempotent)
+      await storage.updateTip(tip.id, {
+        thankyouSentAt: new Date(),
+      } as any);
+    }
+  } catch (error) {
+    console.error('emitTipConfirmed error:', error);
+    // Don't throw - tip confirmation should succeed even if SMS fails
+  }
+}
+
+// B4) Send thank-you SMS via Twilio
+async function sendThankYouSMS(tip: any) {
+  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+  const twilioFromNumber = process.env.TWILIO_FROM_NUMBER;
+
+  if (!twilioSid || !twilioToken || !twilioFromNumber) {
+    console.warn('Twilio credentials not configured, skipping SMS');
+    return;
+  }
+
+  try {
+    // Get profile for personalization
+    const profile = await storage.getProfile(tip.profileId);
+    if (!profile) {
+      console.error('Profile not found for tip:', tip.id);
+      return;
+    }
+
+    const message = `Thank you for your ${tip.amount} tip to ${profile.displayName}! Your generosity means a lot. 🙏`;
+
+    // Note: In production, use actual Twilio SDK
+    console.log(`[TWILIO] Sending thank-you SMS to ${tip.tipperPhoneE164}: ${message}`);
+    
+    // TODO: Implement actual Twilio SDK call
+    // const twilio = require('twilio')(twilioSid, twilioToken);
+    // await twilio.messages.create({
+    //   body: message,
+    //   from: twilioFromNumber,
+    //   to: tip.tipperPhoneE164,
+    // });
+
+  } catch (error) {
+    console.error('Failed to send thank-you SMS:', error);
+    throw error;
+  }
+}
+
+// B4) Send reminder SMS via Twilio
+async function sendReminderSMS(tip: any) {
+  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+  const twilioFromNumber = process.env.TWILIO_FROM_NUMBER;
+
+  if (!twilioSid || !twilioToken || !twilioFromNumber) {
+    console.warn('Twilio credentials not configured, skipping SMS');
+    return;
+  }
+
+  try {
+    // Get profile for personalization
+    const profile = await storage.getProfile(tip.profileId);
+    if (!profile) {
+      console.error('Profile not found for tip:', tip.id);
+      return;
+    }
+
+    // Create deep link back to payment step
+    const paymentLink = `${process.env.CLIENT_URL || 'http://localhost:5000'}/u/${profile.handle}?session=${tip.sessionId}&step=payment`;
+    
+    const message = `Reminder: Complete your $${tip.amount} tip to ${profile.displayName}. Click here to finish: ${paymentLink}`;
+
+    console.log(`[TWILIO] Sending reminder SMS to ${tip.tipperPhoneE164}: ${message}`);
+    
+    // TODO: Implement actual Twilio SDK call
+    // const twilio = require('twilio')(twilioSid, twilioToken);
+    // await twilio.messages.create({
+    //   body: message,
+    //   from: twilioFromNumber,
+    //   to: tip.tipperPhoneE164,
+    // });
+
+  } catch (error) {
+    console.error('Failed to send reminder SMS:', error);
+    throw error;
+  }
+}
+
 // Remove duplicate getCurrentUser - using centralized auth from auth.ts
 
 // Enhanced authentication middleware with fallback user resolution and cache control
@@ -156,6 +252,54 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
+
+// TIPPER-CONTACT validation schemas (B2)
+const tipAttemptSchema = z.object({
+  sessionId: z.string().min(1),
+  profileHandle: z.string().optional(),
+  profileId: z.string().optional(),
+  amount: z.number().positive(),
+  paymentMethod: z.enum(['stripe', 'venmo', 'cashapp', 'zelle']),
+  tipperName: z.string().optional(),
+  tipperContactMethod: z.enum(['email', 'phone']).optional(),
+  tipperEmail: z.string().email().optional(),
+  tipperPhone: z.string().optional(),
+  tipperOptIn: z.boolean().default(false),
+}).refine(data => data.profileHandle || data.profileId, {
+  message: "Either profileHandle or profileId is required"
+});
+
+// Phone number normalization utility (E.164 format)
+function normalizeToE164(phone: string): string | null {
+  if (!phone) return null;
+  
+  // Remove all non-digits
+  const digits = phone.replace(/\D/g, '');
+  
+  // Handle US numbers (assume US if no country code)
+  if (digits.length === 10) {
+    return `+1${digits}`;
+  }
+  
+  // Handle numbers with country code
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return `+${digits}`;
+  }
+  
+  // Handle international formats
+  if (digits.length > 10) {
+    return `+${digits}`;
+  }
+  
+  return null; // Invalid format
+}
+
+// Twilio validation helper
+function isValidE164(phone: string): boolean {
+  if (!phone) return false;
+  // E.164 format: + followed by 1-15 digits
+  return /^\+[1-9]\d{1,14}$/.test(phone);
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register tip approval routes first
@@ -1109,7 +1253,266 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================
-  // TIP ROUTES
+  // TIP ROUTES (Enhanced with TIPPER-CONTACT)
+  // ============================================
+
+  // B2) Persist tip attempt endpoint (upsert by session_id, profile_id)
+  app.post('/api/tips/attempt', async (req, res) => {
+    try {
+      // Set no-cache headers for PII security
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+
+      console.log('Received tip attempt data:', req.body);
+      const data = tipAttemptSchema.parse(req.body);
+      console.log('Parsed data:', data);
+      
+      // Resolve profile ID
+      let profileId = data.profileId;
+      if (!profileId && data.profileHandle) {
+        const profile = await storage.getProfileByHandle(data.profileHandle);
+        if (!profile) {
+          return res.status(404).json({ error: 'Profile not found' });
+        }
+        profileId = profile.id;
+      }
+
+      if (!profileId) {
+        return res.status(400).json({ error: 'Profile ID or handle required' });
+      }
+
+      // Normalize phone to E.164 if provided
+      let tipperPhoneE164: string | null = null;
+      if (data.tipperPhone && data.tipperContactMethod === 'phone') {
+        tipperPhoneE164 = normalizeToE164(data.tipperPhone);
+        if (!tipperPhoneE164 || !isValidE164(tipperPhoneE164)) {
+          return res.status(400).json({ 
+            error: 'Invalid phone number format. Please use a valid phone number.' 
+          });
+        }
+      }
+
+      // Validate email if provided
+      if (data.tipperContactMethod === 'email' && !data.tipperEmail) {
+        return res.status(400).json({ error: 'Email address required when contact method is email' });
+      }
+
+      // Create or update tip attempt (idempotent by session_id + profile_id)
+      const tipData = {
+        profileId,
+        amount: data.amount, // Keep as number
+        paymentMethod: data.paymentMethod,
+        sessionId: data.sessionId,
+        status: 'pending' as const,
+        // TIPPER-CONTACT fields
+        tipperName: data.tipperOptIn ? data.tipperName : null, // Only store if opted in
+        tipperContactMethod: data.tipperOptIn ? data.tipperContactMethod : null,
+        tipperEmail: data.tipperOptIn ? data.tipperEmail : null,
+        tipperPhoneE164: data.tipperOptIn ? tipperPhoneE164 : null,
+        tipperOptIn: data.tipperOptIn,
+      };
+
+      // Check for existing attempt
+      const existingTip = await storage.getTipBySessionAndProfile(data.sessionId, profileId);
+      
+      let tip;
+      if (existingTip) {
+        // Update existing attempt
+        tip = await storage.updateTip(existingTip.id, tipData);
+      } else {
+        // Create new attempt
+        tip = await storage.createTip(tipData);
+      }
+
+      res.json({ 
+        success: true, 
+        tipId: tip.id,
+        tip: {
+          id: tip.id,
+          amount: tip.amount,
+          paymentMethod: tip.paymentMethod,
+          sessionId: tip.sessionId,
+          // Return tipper data for form prefill (only if opt-in)
+          tipperName: tip.tipperOptIn ? tip.tipperName : null,
+          tipperContactMethod: tip.tipperOptIn ? tip.tipperContactMethod : null,
+          tipperEmail: tip.tipperOptIn ? tip.tipperEmail : null,
+          tipperPhone: tip.tipperOptIn && tip.tipperPhoneE164 ? tip.tipperPhoneE164 : null,
+          tipperOptIn: tip.tipperOptIn,
+        }
+      });
+
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          error: 'Invalid data', 
+          details: error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+        });
+      }
+      console.error('Tip attempt error:', error);
+      if (error instanceof Error) {
+        console.error('Error details:', error.message);
+        console.error('Error stack:', error.stack);
+      }
+      res.status(500).json({ error: 'Failed to save tip attempt' });
+    }
+  });
+
+  // B2) Get tip attempt for prefill (GET /api/tips/attempt?session_id=...)
+  app.get('/api/tips/attempt', async (req, res) => {
+    try {
+      // Set no-cache headers for PII security
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+
+      const { session_id } = req.query;
+      if (!session_id || typeof session_id !== 'string') {
+        return res.status(400).json({ error: 'session_id parameter required' });
+      }
+
+      const tip = await storage.getTipBySession(session_id);
+      if (!tip || tip.status !== 'pending') {
+        return res.status(404).json({ error: 'No pending tip found for session' });
+      }
+
+      // Return data for form prefill (only if opt-in for PII)
+      res.json({
+        tip: {
+          id: tip.id,
+          amount: tip.amount,
+          paymentMethod: tip.paymentMethod,
+          sessionId: tip.sessionId,
+          tipperName: tip.tipperOptIn ? tip.tipperName : null,
+          tipperContactMethod: tip.tipperOptIn ? tip.tipperContactMethod : null,
+          tipperEmail: tip.tipperOptIn ? tip.tipperEmail : null,
+          tipperPhone: tip.tipperOptIn && tip.tipperPhoneE164 ? tip.tipperPhoneE164 : null,
+          tipperOptIn: tip.tipperOptIn,
+        }
+      });
+
+    } catch (error) {
+      console.error('Get tip attempt error:', error);
+      res.status(500).json({ error: 'Failed to get tip attempt' });
+    }
+  });
+
+  // B3) Unified tip confirmation endpoint
+  app.post('/api/tips/:id/confirm', async (req, res) => {
+    try {
+      // Set no-cache headers for security
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+
+      const { id } = req.params;
+      const tip = await storage.getTip(id);
+      
+      if (!tip) {
+        return res.status(404).json({ error: 'Tip not found' });
+      }
+
+      if (tip.status === 'confirmed') {
+        return res.json({ success: true, message: 'Tip already confirmed' });
+      }
+
+      // Update tip status to confirmed
+      const updatedTip = await storage.updateTip(id, {
+        status: 'confirmed',
+        approvedAt: new Date(),
+        verificationStatus: 'verified',
+        verifiedAt: new Date(),
+      } as any);
+
+      // TIPPER-CONTACT-TWILIO: Send SMS notification if contact info is available
+      if (tip.tipperOptIn && tip.tipperPhoneE164 && tip.tipperContactMethod === 'phone') {
+        try {
+          await notificationService.sendTipConfirmationSMS(
+            tip.tipperPhoneE164, 
+            tip.tipperName || 'Customer',
+            parseFloat(tip.amount),
+            'Your tip has been confirmed! Thank you for your support.'
+          );
+          console.log(`SMS notification sent to ${tip.tipperPhoneE164} for tip ${id}`);
+        } catch (error) {
+          console.error(`Failed to send SMS notification for tip ${id}:`, error);
+        }
+      }
+
+      // B3) Call unified emitTipConfirmed function
+      await emitTipConfirmed(updatedTip);
+
+      res.json({ success: true, tip: updatedTip });
+
+    } catch (error) {
+      console.error('Tip confirmation error:', error);
+      res.status(500).json({ error: 'Failed to confirm tip' });
+    }
+  });
+
+  // B4) Reminder action for pending tips
+  app.post('/api/tips/:id/remind', async (req, res) => {
+    try {
+      // Set no-cache headers for security
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+
+      const { id } = req.params;
+      const tip = await storage.getTip(id);
+      
+      if (!tip) {
+        return res.status(404).json({ error: 'Tip not found' });
+      }
+
+      // Validate preconditions
+      if (tip.status !== 'pending') {
+        return res.status(400).json({ error: 'Can only remind for pending tips' });
+      }
+
+      if (!tip.tipperOptIn) {
+        return res.status(400).json({ error: 'Cannot send reminder without opt-in consent' });
+      }
+
+      if (!tip.tipperPhoneE164) {
+        return res.status(400).json({ error: 'No phone number available for reminder' });
+      }
+
+      // Check throttling (max 1/24h and max 2 total)
+      const reminderCount = tip.reminderCount || 0;
+      if (reminderCount >= 2) {
+        return res.status(429).json({ error: 'Maximum of 2 reminders allowed per tip' });
+      }
+
+      // Check 24h throttle
+      if (tip.reminderSentAt) {
+        const hoursSinceLastReminder = (Date.now() - tip.reminderSentAt.getTime()) / (1000 * 60 * 60);
+        if (hoursSinceLastReminder < 24) {
+          return res.status(429).json({ 
+            error: `Please wait ${Math.ceil(24 - hoursSinceLastReminder)} hours before sending another reminder` 
+          });
+        }
+      }
+
+      // Send reminder SMS
+      await sendReminderSMS(tip);
+
+      // Update reminder tracking
+      await storage.updateTip(id, {
+        reminderSentAt: new Date(),
+        reminderCount: reminderCount + 1,
+      } as any);
+
+      res.json({ success: true, message: 'Reminder sent successfully' });
+
+    } catch (error) {
+      console.error('Reminder send error:', error);
+      res.status(500).json({ error: 'Failed to send reminder' });
+    }
+  });
+
+  // ============================================
+  // EXISTING TIP ROUTES (LEGACY)
   // ============================================
 
   // Create tip only from real payment completion - NO MANUAL CREATION

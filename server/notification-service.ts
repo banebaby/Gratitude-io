@@ -40,7 +40,7 @@ class NotificationService {
     };
 
     if (emailConfig.auth.user && emailConfig.auth.pass) {
-      this.emailTransporter = nodemailer.createTransporter(emailConfig);
+      this.emailTransporter = nodemailer.createTransport(emailConfig);
     }
 
     // Initialize SMS service (Twilio)
@@ -300,7 +300,21 @@ class NotificationService {
 
     return results;
   }
+
+  // TIPPER-CONTACT-TWILIO: Send tip confirmation SMS notification
+  async sendTipConfirmationSMS(
+    phoneNumber: string, 
+    customerName: string, 
+    amount: number, 
+    message: string = 'Your tip has been confirmed! Thank you for your support.'
+  ): Promise<boolean> {
+    const fullMessage = `Hi ${customerName}! Your $${amount.toFixed(2)} tip has been confirmed. ${message}`;
+    
+    return await this.sendSMS({
+      to: phoneNumber,
+      message: fullMessage
+    });
+  }
 }
 
-// Singleton instance
 export const notificationService = new NotificationService();

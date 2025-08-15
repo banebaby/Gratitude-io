@@ -100,6 +100,14 @@ export const tips = pgTable("tips", {
   customerContactType: varchar("customer_contact_type", { length: 10 }), // 'email' or 'phone'
   reminderSentAt: timestamp("reminder_sent_at"), // Track when reminder was sent
   reminderCount: integer("reminder_count").default(0), // Track number of reminders
+  
+  // TIPPER-CONTACT fields from playbook (B1)
+  tipperName: text("tipper_name"),
+  tipperContactMethod: varchar("tipper_contact_method", { length: 10 }), // 'email' | 'phone'
+  tipperEmail: text("tipper_email"),
+  tipperPhoneE164: text("tipper_phone_e164"), // E.164 format only
+  tipperOptIn: boolean("tipper_opt_in").notNull().default(false),
+  thankyouSentAt: timestamp("thankyou_sent_at"),
   note: text("note"),
   rating: integer("rating"), // 1-5 stars
   reviewText: text("review_text"),
@@ -483,6 +491,11 @@ export const insertTipSchema = createInsertSchema(tips).omit({
   id: true,
   createdAt: true,
   processedAt: true,
+  approvedAt: true,
+  deletedAt: true,
+  verifiedAt: true,
+  thankyouSentAt: true,
+  reminderSentAt: true,
 }).extend({
   amount: z.union([z.number(), z.string().transform(val => parseFloat(val))]),
 });

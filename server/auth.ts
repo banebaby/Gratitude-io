@@ -122,6 +122,11 @@ export const isAuthenticated: RequestHandler = (req, res, next) => {
 // Get current user with proper multi-user session isolation
 export const getCurrentUser: RequestHandler = async (req, res, next) => {
   try {
+    // Skip auth middleware for public tip attempt endpoints
+    if (req.path === '/api/tips/attempt') {
+      return next();
+    }
+
     let userId: string | undefined;
     let token: string | null = null;
     
