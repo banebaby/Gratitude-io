@@ -31,30 +31,30 @@ export default function Landing() {
   const features = [
     {
       icon: QrCode,
-      title: 'Professional QR Codes',
-      description: 'Generate custom QR codes for tables, business cards, and uniforms. Customers scan to tip instantly via any payment method. Clean, branded design that matches your workplace.',
-      highlight: 'Instant Setup',
+      title: 'QR Code Scan Tracking',
+      description: 'Monitor which QR codes generate the most scans and conversions. Session-based analytics track customer behavior from scan to payment completion.',
+      highlight: 'Conversion Data',
       color: 'emerald'
     },
     {
       icon: CreditCard,
-      title: 'All Payment Methods', 
-      description: 'Accept tips through Stripe credit cards, Venmo, CashApp, and Zelle. Smart payment routing ensures customers can tip using their preferred method.',
-      highlight: 'Universal Accept',
+      title: 'Smart Payment Routing', 
+      description: 'Device detection automatically routes customers to their optimal payment method. Stripe integration plus native app deep links for mobile wallets.',
+      highlight: 'Auto-Routing',
       color: 'orange'
     },
     {
       icon: BarChart3,
-      title: 'Earnings Analytics',
-      description: 'Track your daily earnings, peak tip hours, and payment method preferences. Understand your income patterns to optimize your service approach.',
-      highlight: 'Data Insights',
+      title: 'Real-Time Analytics',
+      description: 'Database-driven calculations show peak earning hours, daily patterns, and verification status. Live dashboard updates reflect current tip activity.',
+      highlight: 'Live Updates',
       color: 'blue'
     },
     {
       icon: Shield,
-      title: 'Secure & Reliable',
-      description: 'Bank-level security with encrypted transactions and PCI compliance. Your earnings are protected with industry-standard security protocols.',
-      highlight: 'Bank Security',
+      title: 'Tip Verification System',
+      description: 'Manual approval workflow ensures payment accuracy. Review, approve, or reject tips with confidence scoring and detailed transaction notes.',
+      highlight: 'Manual Review',
       color: 'purple'
     }
   ];
@@ -207,7 +207,7 @@ export default function Landing() {
             transition={{ duration: 0.8, delay: 0.5 }}
           >
             <span className="bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent">
-              Maximize your tip earnings with professional QR codes, 
+              Service workers using TipLink connect with customers through 
             </span>
             <motion.span 
               className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent font-semibold"
@@ -219,10 +219,10 @@ export default function Landing() {
               }}
               style={{ backgroundSize: "200% auto" }}
             >
-              {" "}instant payouts,{" "}
+              {" "}professional QR codes{" "}
             </motion.span>
             <span className="bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent">
-              and smart analytics designed for service workers
+              that accept all payment methods and provide conversion tracking
             </span>
           </motion.p>
           
@@ -234,17 +234,17 @@ export default function Landing() {
           >
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-400/20">
               <QrCode className="h-5 w-5 text-emerald-400" />
-              <span className="text-emerald-300 font-medium">Professional QR Codes</span>
+              <span className="text-emerald-300 font-medium">QR Scan Tracking</span>
             </div>
             
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-400/20">
               <CreditCard className="h-5 w-5 text-orange-400" />
-              <span className="text-orange-300 font-medium">All Payment Methods</span>
+              <span className="text-orange-300 font-medium">Stripe + Mobile Apps</span>
             </div>
             
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-400/20">
               <BarChart3 className="h-5 w-5 text-blue-400" />
-              <span className="text-blue-300 font-medium">Analytics Dashboard</span>
+              <span className="text-blue-300 font-medium">Peak Hour Analytics</span>
             </div>
           </motion.div>
           
@@ -376,7 +376,7 @@ export default function Landing() {
             transition={{ duration: 0.8, delay: 0.3 }}
           >
             <span className="bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-              Why Service Workers Choose{" "}
+              Real Features That Drive{" "}
             </span>
             <motion.span 
               className="bg-gradient-to-r from-emerald-400 via-teal-400 to-orange-500 bg-clip-text text-transparent"
@@ -388,7 +388,7 @@ export default function Landing() {
               }}
               style={{ backgroundSize: "250% auto" }}
             >
-              Gratitude.io
+              Results
             </motion.span>
           </motion.h2>
           <motion.p 
@@ -398,9 +398,9 @@ export default function Landing() {
             transition={{ duration: 0.8, delay: 0.5 }}
           >
             <span className="bg-gradient-to-r from-emerald-300 to-teal-300 bg-clip-text text-transparent font-medium">
-              Built specifically for restaurant servers, bartenders, delivery drivers, and hospitality workers
+              TipLink converts QR code scans into verified payments through smart payment routing
             </span>
-            {" "}who want to maximize their tip earnings with professional tools
+            {" "}and provides detailed analytics on customer behavior patterns
           </motion.p>
         </motion.div>
         
