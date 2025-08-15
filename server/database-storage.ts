@@ -181,11 +181,13 @@ export class DatabaseStorage implements IStorage {
     processedAt: Date;
     verificationStatus: string;
     verificationNotes: string;
-    tipperName: string;
-    tipperContactMethod: string;
-    tipperEmail: string;
-    tipperPhoneE164: string;
+    tipperName: string | null;
+    tipperContactMethod: string | null;
+    tipperEmail: string | null;
+    tipperPhoneE164: string | null;
     tipperOptIn: boolean;
+    reminderSentAt: Date;
+    reminderCount: number;
   }>): Promise<Tip> {
     const result = await db.update(tips).set(updates).where(eq(tips.id, tipId)).returning();
     return result[0];

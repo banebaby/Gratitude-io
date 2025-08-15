@@ -320,7 +320,7 @@ export default function TipPage() {
   }
 
   // Check if the current user owns this profile
-  const isOwner = isAuthenticated && user && 'id' in user && profile && profile.userId && user.id === profile.userId;
+  const isOwner = isAuthenticated && user && typeof user === 'object' && user !== null && 'id' in user && profile && profile.userId && user.id === profile.userId;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">

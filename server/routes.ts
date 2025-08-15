@@ -1306,10 +1306,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sessionId: data.sessionId,
         status: 'pending' as const,
         // TIPPER-CONTACT fields
-        tipperName: data.tipperOptIn ? data.tipperName : null, // Only store if opted in
-        tipperContactMethod: data.tipperOptIn ? data.tipperContactMethod : null,
-        tipperEmail: data.tipperOptIn ? data.tipperEmail : null,
-        tipperPhoneE164: data.tipperOptIn ? tipperPhoneE164 : null,
+        tipperName: data.tipperOptIn ? (data.tipperName || null) : null, // Only store if opted in
+        tipperContactMethod: data.tipperOptIn ? (data.tipperContactMethod || null) : null,
+        tipperEmail: data.tipperOptIn ? (data.tipperEmail || null) : null,
+        tipperPhoneE164: data.tipperOptIn ? (tipperPhoneE164 || null) : null,
         tipperOptIn: data.tipperOptIn,
       };
 
