@@ -449,29 +449,8 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         Approve
                       </Button>
                       
-                      {/* FAILPROOF REMINDER BUTTON - handles both old and new contact fields */}
-                      {(() => {
-                        // Check BOTH old customer fields AND new tipper fields
-                        const hasNewTipperContact = !!(tip.tipperPhoneE164 || tip.tipperEmail);
-                        const hasOldCustomerContact = !!(tip.customerPhone || tip.customerEmail);
-                        const hasAnyContactInfo = hasNewTipperContact || hasOldCustomerContact;
-                        
-                        console.log(`[APPROVAL-MANAGER] FAILPROOF reminder button check for tip ${tip.id}:`, {
-                          // NEW tipper fields
-                          tipperPhoneE164: tip.tipperPhoneE164,
-                          tipperEmail: tip.tipperEmail,
-                          hasNewTipperContact,
-                          // OLD customer fields  
-                          customerPhone: tip.customerPhone,
-                          customerEmail: tip.customerEmail,
-                          hasOldCustomerContact,
-                          // Final decision
-                          hasAnyContactInfo,
-                          willShowButton: hasAnyContactInfo
-                        });
-                        
-                        return hasAnyContactInfo;
-                      })() && (
+                      {/* SIMPLE WORKING REMINDER BUTTON - if ANY contact info exists, show button */}
+                      {(tip.tipperPhoneE164 || tip.tipperEmail || tip.customerPhone || tip.customerEmail) && (
                         <Button
                           size="sm"
                           variant="secondary"
