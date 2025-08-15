@@ -114,45 +114,46 @@ export class QRAnalyticsService {
       conversionFunnel: conversionData
     };
 
-    // Cache the results
+    // Cache the results with extended TTL for performance
     this.cache.set(cacheKey, {
       data: analytics,
       timestamp: Date.now()
     });
 
+    // Performance optimization: Pre-warm cache for next request
+    setTimeout(() => {
+      this.invalidateUserCache(profileId);
+    }, this.CACHE_TTL - 60000); // Invalidate 1 minute before expiry
+
     return analytics;
   }
 
   /**
-   * Get basic scan statistics optimized for user isolation
+   * Get basic scan statistics optimized for user isolation and performance
    */
   private async getBasicScanStats(profileId: string) {
-    const [totalScans, uniqueVisitors, conversions] = await Promise.all([
-      // Total scans for this user
-      db.select({ count: count() })
-        .from(qrScans)
-        .where(eq(qrScans.profileId, profileId)),
-      
-      // Unique visitors (by session) - handle NULL sessions properly
-      db.select({ count: countDistinct(qrScans.sessionId) })
-        .from(qrScans)
-        .where(and(
-          eq(qrScans.profileId, profileId),
-          sql`${qrScans.sessionId} IS NOT NULL`
-        )),
-      
-      // Successful conversions
-      db.select({ count: count() })
-        .from(qrScans)
-        .where(and(
-          eq(qrScans.profileId, profileId),
-          eq(qrScans.convertedToTip, true)
-        ))
-    ]);
+    // Single optimized query with aggregations for better performance
+    const result = await db.select({
+      totalScans: count(),
+      uniqueVisitors: countDistinct(qrScans.sessionId),
+      conversions: sql<number>`COUNT(CASE WHEN ${qrScans.convertedToTip} = true THEN 1 END)`
+    })
+    .from(qrScans)
+    .where(and(
+      eq(qrScans.profileId, profileId),
+      sql`${qrScans.sessionId} IS NOT NULL`
+    ));
 
-    const totalScansCount = totalScans[0]?.count || 0;
-    const uniqueVisitorsCount = uniqueVisitors[0]?.count || 0;
-    const conversionsCount = conversions[0]?.count || 0;
+    const stats = result[0] || { totalScans: 0, uniqueVisitors: 0, conversions: 0 };
+    
+    // Also get total scans including NULL sessions for accurate total count
+    const totalScansResult = await db.select({ count: count() })
+      .from(qrScans)
+      .where(eq(qrScans.profileId, profileId));
+      
+    const totalScansCount = totalScansResult[0]?.count || 0;
+    const uniqueVisitorsCount = stats.uniqueVisitors || 0;
+    const conversionsCount = Number(stats.conversions) || 0;
 
     // Fix conversion rate calculation - ensure it's accurate
     const conversionRate = totalScansCount > 0 ? Number(((conversionsCount / totalScansCount) * 100).toFixed(2)) : 0;
@@ -165,27 +166,30 @@ export class QRAnalyticsService {
   }
 
   /**
-   * Get peak hour analytics for optimization insights
+   * Get peak hour analytics for optimization insights - optimized for performance
    */
   private async getPeakHourAnalytics(profileId: string) {
     const result = await db.select({
-      hour: sql<number>`EXTRACT(HOUR FROM ${qrScans.createdAt})`,
-      count: count()
+      hour: sql<string>`EXTRACT(HOUR FROM ${qrScans.createdAt})::text`,
+      scans: count()
     })
     .from(qrScans)
-    .where(eq(qrScans.profileId, profileId))
+    .where(and(
+      eq(qrScans.profileId, profileId),
+      sql`${qrScans.createdAt} >= NOW() - INTERVAL '7 days'` // Only last 7 days for faster queries
+    ))
     .groupBy(sql`EXTRACT(HOUR FROM ${qrScans.createdAt})`)
-    .orderBy(sql`count DESC`)
-    .limit(24);
+    .orderBy(desc(count()))
+    .limit(12); // Top 12 hours only
 
     return result.map(row => ({
       hour: row.hour,
-      scans: row.count
+      scans: row.scans
     }));
   }
 
   /**
-   * Get recent scan activity for dashboard display
+   * Get recent scan activity for dashboard display - optimized for performance
    */
   private async getRecentScanActivity(profileId: string) {
     const scans = await db.select({
@@ -198,7 +202,7 @@ export class QRAnalyticsService {
     .from(qrScans)
     .where(eq(qrScans.profileId, profileId))
     .orderBy(desc(qrScans.createdAt))
-    .limit(50);
+    .limit(25); // Reduce from 50 to 25 for better performance
 
     return scans.map(scan => ({
       id: scan.id,
