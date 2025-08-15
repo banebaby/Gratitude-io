@@ -413,68 +413,86 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   )}
 
-                  {/* Contact info and reminder option for pending tips */}
-                  {tip.customerEmail || tip.customerPhone ? (
-                    <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 mb-2">
-                      {tip.customerEmail && (
+                  {/* Contact Information Display */}
+                  {(tip.customerEmail || tip.customerPhone || tip.tipperEmail || tip.tipperPhoneE164) && (
+                    <div className="mb-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-700">
+                      <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300 mb-2">
                         <div className="flex items-center gap-1">
                           <Mail className="w-3 h-3" />
-                          <span>{tip.customerEmail}</span>
+                          <span className="font-medium">Contact Info:</span>
                         </div>
-                      )}
-                      {tip.customerPhone && (
-                        <div className="flex items-center gap-1">
-                          <Phone className="w-3 h-3" />
-                          <span>{tip.customerPhone}</span>
-                        </div>
-                      )}
-                      {tip.reminderSentAt && (
-                        <Badge variant="outline" className="text-xs">
-                          Reminder sent {new Date(tip.reminderSentAt).toLocaleDateString()}
-                        </Badge>
-                      )}
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-sm">
+                        {(tip.customerEmail || tip.tipperEmail) && (
+                          <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded">
+                            <Mail className="w-3 h-3 text-blue-600" />
+                            <span>{tip.customerEmail || tip.tipperEmail}</span>
+                          </div>
+                        )}
+                        {(tip.customerPhone || tip.tipperPhoneE164) && (
+                          <div className="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded">
+                            <Phone className="w-3 h-3 text-blue-600" />
+                            <span>{tip.customerPhone || tip.tipperPhoneE164}</span>
+                          </div>
+                        )}
+                        {tip.reminderSentAt && (
+                          <Badge variant="outline" className="text-xs bg-green-100 text-green-700 border-green-300">
+                            Reminder sent {new Date(tip.reminderSentAt).toLocaleDateString()}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  ) : null}
+                  )}
 
-                  {/* Action buttons - Show for ALL pending tips regardless of status */}
+                  {/* BEAUTIFUL ACTION BUTTONS - Always show 3 buttons side by side */}
                   {tip.verificationStatus === 'pending' && (
-                    <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                    <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                      {/* Approve Button */}
                       <Button
                         size="sm"
                         onClick={() => handleApprove(tip.id)}
                         disabled={processTipMutation.isPending}
-                        className="flex-1 bg-green-600 hover:bg-green-700 py-2.5"
+                        className="bg-green-600 hover:bg-green-700 text-white py-3 px-4 text-sm font-medium"
                       >
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Approve
                       </Button>
                       
-                      {/* SIMPLE WORKING REMINDER BUTTON - if ANY contact info exists, show button */}
-                      {(tip.tipperPhoneE164 || tip.tipperEmail || tip.customerPhone || tip.customerEmail) && (
+                      {/* Reminder Button - ALWAYS show if contact info exists */}
+                      {(tip.tipperPhoneE164 || tip.tipperEmail || tip.customerPhone || tip.customerEmail) ? (
                         <Button
                           size="sm"
-                          variant="secondary"
                           onClick={() => handleSendReminder(tip.id)}
                           disabled={sendReminderMutation.isPending}
-                          className="px-3 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs"
+                          className="bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 text-sm font-medium"
                         >
-                          <Send className="w-3 h-3 mr-1" />
+                          <Send className="w-4 h-4 mr-2" />
                           Remind
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled
+                          className="bg-gray-300 text-gray-500 py-3 px-4 text-sm cursor-not-allowed"
+                        >
+                          <Send className="w-4 h-4 mr-2" />
+                          No Contact
                         </Button>
                       )}
                       
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={processTipMutation.isPending}
-                              className="flex-1 py-2.5"
-                            >
-                              <Trash2 className="w-4 h-4 mr-2" />
-                              Deny
-                            </Button>
-                          </AlertDialogTrigger>
+                      {/* Deny Button */}
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={processTipMutation.isPending}
+                            className="bg-red-600 hover:bg-red-700 text-white py-3 px-4 text-sm font-medium"
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Deny
+                          </Button>
+                        </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Reject Tip?</AlertDialogTitle>
@@ -492,7 +510,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
-                        </AlertDialog>
+                      </AlertDialog>
                     </div>
                   )}
                 </div>
