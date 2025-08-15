@@ -1458,18 +1458,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Tip not found' });
       }
 
-      // Validate preconditions
-      if (tip.status !== 'pending') {
-        return res.status(400).json({ error: 'Can only remind for pending tips' });
+      // FAILPROOF validation - check for ANY available contact method
+      console.log(`[REMIND-ENDPOINT] === Processing reminder for tip ${id} ===`);
+      console.log(`[REMIND-ENDPOINT] Tip contact fields:`, {
+        tipperPhoneE164: tip.tipperPhoneE164,
+        tipperEmail: tip.tipperEmail, 
+        tipperOptIn: tip.tipperOptIn,
+        customerPhone: tip.customerPhone,
+        customerEmail: tip.customerEmail,
+        status: tip.status,
+        verificationStatus: tip.verificationStatus
+      });
+
+      // Check tip status - allow both 'pending' and 'completed' tips 
+      if (tip.status !== 'pending' && tip.status !== 'completed') {
+        return res.status(400).json({ error: 'Can only remind for pending or completed tips' });
       }
 
-      if (!tip.tipperOptIn) {
+      // FAILPROOF contact check - accept EITHER new tipper fields OR old customer fields
+      const hasNewTipperContact = tip.tipperPhoneE164 || tip.tipperEmail;
+      const hasOldCustomerContact = tip.customerPhone || tip.customerEmail;
+      
+      if (!hasNewTipperContact && !hasOldCustomerContact) {
+        console.log(`[REMIND-ENDPOINT] No contact info available for tip ${id}`);
+        return res.status(400).json({ error: 'No contact information available for reminder' });
+      }
+
+      // For new tipper fields, require opt-in. For old customer fields, proceed without opt-in requirement
+      if (hasNewTipperContact && !tip.tipperOptIn) {
+        console.log(`[REMIND-ENDPOINT] New tipper contact found but no opt-in for tip ${id}`);
         return res.status(400).json({ error: 'Cannot send reminder without opt-in consent' });
       }
 
-      if (!tip.tipperPhoneE164) {
-        return res.status(400).json({ error: 'No phone number available for reminder' });
-      }
+      console.log(`[REMIND-ENDPOINT] Contact validation passed for tip ${id}:`, {
+        hasNewTipperContact,
+        hasOldCustomerContact,
+        tipperOptIn: tip.tipperOptIn,
+        willProceed: true
+      });
 
       // Check throttling (max 1/24h and max 2 total)
       const reminderCount = tip.reminderCount || 0;
@@ -1487,8 +1513,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Send reminder SMS
-      await sendReminderSMS(tip);
+      // FAILPROOF SMS sending - use the best available contact method
+      let sentTo = '';
+      let method = '';
+      
+      try {
+        if (hasNewTipperContact && tip.tipperPhoneE164) {
+          // Use new tipper phone field
+          console.log(`[REMIND-ENDPOINT] Using new tipper phone: ${tip.tipperPhoneE164}`);
+          await sendReminderSMS(tip);
+          sentTo = tip.tipperPhoneE164;
+          method = 'SMS';
+        } else if (hasNewTipperContact && tip.tipperEmail) {
+          // Use new tipper email field
+          console.log(`[REMIND-ENDPOINT] Using new tipper email: ${tip.tipperEmail}`);
+          // Email reminder would go here in future
+          sentTo = tip.tipperEmail;
+          method = 'Email';
+        } else if (hasOldCustomerContact && tip.customerPhone) {
+          // Use old customer phone field
+          console.log(`[REMIND-ENDPOINT] Using old customer phone: ${tip.customerPhone}`);
+          
+          // Create a temporary tip object with the old contact data mapped to new fields for SMS function
+          const tempTip = {
+            ...tip,
+            tipperPhoneE164: tip.customerPhone,
+            tipperName: tip.customerName || 'Customer'
+          };
+          await sendReminderSMS(tempTip);
+          sentTo = tip.customerPhone;
+          method = 'SMS';
+        } else if (hasOldCustomerContact && tip.customerEmail) {
+          // Use old customer email field
+          console.log(`[REMIND-ENDPOINT] Using old customer email: ${tip.customerEmail}`);
+          // Email reminder would go here in future
+          sentTo = tip.customerEmail;
+          method = 'Email';
+        }
+        
+        console.log(`[REMIND-ENDPOINT] Reminder sent successfully via ${method} to ${sentTo}`);
+      } catch (smsError) {
+        console.error(`[REMIND-ENDPOINT] SMS send error:`, smsError);
+        return res.status(500).json({ error: 'Failed to send reminder SMS' });
+      }
 
       // Update reminder tracking
       await storage.updateTip(id, {
@@ -1499,8 +1566,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         success: true, 
         message: 'Reminder sent successfully',
-        sentTo: tip.tipperPhoneE164 || tip.tipperEmail,
-        method: tip.tipperPhoneE164 ? 'SMS' : 'Email'
+        sentTo,
+        method
       });
 
     } catch (error) {

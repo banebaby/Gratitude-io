@@ -64,7 +64,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   // Send reminder mutation with detailed logging
   const sendReminderMutation = useMutation({
     mutationFn: async (tipId: string) => {
-      console.log(`[APPROVAL-MANAGER] Sending reminder for tip ID: ${tipId}`);
+      console.log(`[APPROVAL-MANAGER] === SENDING REMINDER FOR TIP: ${tipId} ===`);
       const result = await apiRequest('POST', `/api/tips/${tipId}/remind`);
       console.log(`[APPROVAL-MANAGER] Reminder API response:`, result);
       return result;
@@ -102,7 +102,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
     enabled: !!profileHandle,
     queryFn: async (): Promise<Tip[]> => {
       console.log(`[APPROVAL-MANAGER] === Starting approval tips fetch for: ${profileHandle} ===`);
-      const result = await apiRequest('GET', `/api/tips/approval/${profileHandle}`);
+      const result = await apiRequest('GET', `/api/tips/approval/${profileHandle}`) as unknown as Tip[];
       console.log(`[APPROVAL-MANAGER] Raw API response:`, result);
       console.log(`[APPROVAL-MANAGER] Number of tips returned:`, result?.length || 0);
       
@@ -146,7 +146,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
     queryKey: ['/api/tips/approval/stats', profileHandle],
     enabled: !!profileHandle,
     queryFn: async (): Promise<ApprovalStats> => {
-      return await apiRequest('GET', `/api/tips/approval/stats/${profileHandle}`);
+      return await apiRequest('GET', `/api/tips/approval/stats/${profileHandle}`) as unknown as ApprovalStats;
     },
     refetchInterval: 1000, // Fastest refresh every 1 second
   });
@@ -449,16 +449,28 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         Approve
                       </Button>
                       
-                      {/* Reminder button shows only if contact info exists - with logging */}
+                      {/* FAILPROOF REMINDER BUTTON - handles both old and new contact fields */}
                       {(() => {
-                        const hasContactInfo = !!(tip.tipperPhoneE164 || tip.tipperEmail);
-                        console.log(`[APPROVAL-MANAGER] Reminder button visibility for tip ${tip.id}:`, {
+                        // Check BOTH old customer fields AND new tipper fields
+                        const hasNewTipperContact = !!(tip.tipperPhoneE164 || tip.tipperEmail);
+                        const hasOldCustomerContact = !!(tip.customerPhone || tip.customerEmail);
+                        const hasAnyContactInfo = hasNewTipperContact || hasOldCustomerContact;
+                        
+                        console.log(`[APPROVAL-MANAGER] FAILPROOF reminder button check for tip ${tip.id}:`, {
+                          // NEW tipper fields
                           tipperPhoneE164: tip.tipperPhoneE164,
                           tipperEmail: tip.tipperEmail,
-                          hasContactInfo,
-                          willShowButton: hasContactInfo
+                          hasNewTipperContact,
+                          // OLD customer fields  
+                          customerPhone: tip.customerPhone,
+                          customerEmail: tip.customerEmail,
+                          hasOldCustomerContact,
+                          // Final decision
+                          hasAnyContactInfo,
+                          willShowButton: hasAnyContactInfo
                         });
-                        return hasContactInfo;
+                        
+                        return hasAnyContactInfo;
                       })() && (
                         <Button
                           size="sm"

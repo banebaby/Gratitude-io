@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Approval Page</title>
+</head>
+<body>
+    <h1>Testing Approval Page Access</h1>
+    <script>
+        // Test direct API call
+        fetch('/api/tips/approval/swift')
+            .then(r => r.json())
+            .then(data => {
+                console.log('[DEBUG] API response:', data);
+                document.body.innerHTML += '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+            })
+            .catch(err => {
+                console.error('[DEBUG] API error:', err);
+                document.body.innerHTML += '<p>Error: ' + err.message + '</p>';
+            });
+    </script>
+</body>
+</html>
