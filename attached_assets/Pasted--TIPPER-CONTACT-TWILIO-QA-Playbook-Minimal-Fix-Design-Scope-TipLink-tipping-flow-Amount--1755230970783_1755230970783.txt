@@ -1,0 +1,156 @@
+# TIPPER-CONTACT + TWILIO: QA Playbook & Minimal Fix Design
+**Scope:** TipLink tipping flow (Amount → Details → Payment → Success), pending/approval view, and SMS notifications.  
+**Goal:**  
+1) Name/phone entered on **Details** persists across refresh and into the DB.  
+2) Twilio SMS logic triggers reliably (thank-you / reminder) with rate-limits and opt-in.  
+3) Add a **Reminder** action to Pending Tips alongside Approve/Reject.
+
+---
+
+## A. Diagnosis (why your data disappears & SMS doesn’t send)
+
+1) **No place to save it:** The shared schema (`tips(id, profile_id, amount, status, verification_status, session_id, …)`) has **no columns for tipper name, phone, or email**. UI collects them, but cannot persist them server-side → refresh wipes React state and details vanish.
+
+2) **No “attempt” write:** The **Details** step likely never POSTs to the server. It proceeds to the payment/deep-link, keeping details only in client memory. If the user refreshes (or navigates back), those details are gone.
+
+3) **No unified trigger for Twilio:**  
+   - **Stripe flow:** Webhook `checkout.session.completed` updates the tip, but if tipper contact info was never saved with the same `session_id`, the webhook cannot message the tipper.  
+   - **P2P flow (Venmo/Cash App/Zelle):** There is no webhook. If SMS send is only wired to Stripe, **pending** P2P tips never trigger a thank-you; nor is there a “remind” action.
+
+---
+
+## B. Minimal, low-risk design that fixes all three
+
+### B1) Add small fields (backward compatible)
+Create a tiny additive migration on **`tips`**:
+- `tipper_name text NULL`
+- `tipper_contact_method text NULL CHECK (tipper_contact_method IN ('email','phone'))`
+- `tipper_email text NULL`
+- `tipper_phone_e164 text NULL`   ← store **E.164** only
+- `tipper_opt_in boolean NOT NULL DEFAULT false`
+- `thankyou_sent_at timestamptz NULL`
+- `reminder_sent_at timestamptz NULL`
+
+> Keep PII minimal; only store if `opt_in` is true. If you must store even without opt-in for operational reasons, encrypt at rest and gate usage strictly.
+
+### B2) Persist an **attempt** as soon as the user submits Details
+New/confirmed conventions:
+- **Status values:** `pending` (attempt captured), `confirmed`, `rejected`.  
+- **Create/Upsert endpoint:** `POST /api/tips/attempt`
+  - **Body:** `{ session_id, profile_handle|id, amount, payment_method, tipper_name?, tipper_contact_method?, tipper_email?, tipper_phone?, tipper_opt_in }`
+  - **Behavior:**  
+    - Validate and **normalize phone to E.164**.  
+    - Upsert by `(session_id, profile_id)` → **idempotent**.  
+    - Set `status='pending'`.  
+    - Return `{ tipId }`.
+
+- **Prefill on page load/refresh:** `GET /api/tips/attempt?session_id=…` returns the pending row so the Details form repopulates after refresh.
+
+### B3) Unify the **“tip confirmed”** trigger (Stripe & P2P share the same path)
+- **Stripe webhook** and **Approve button** both call:
+  - `POST /api/tips/:id/confirm` → sets `status='confirmed'`, updates amounts, and calls `emitTipConfirmed(tip)`.
+- `emitTipConfirmed(tip)`:
+  - If `tip.tipper_opt_in && tip.tipper_phone_e164`: enqueue/send **thank-you SMS** (Twilio).  
+  - Idempotent: update `thankyou_sent_at` once; skip if already set.
+
+### B4) Add a **Reminder** action for pending tips
+- **Endpoint:** `POST /api/tips/:id/remind`
+  - Preconditions: `status='pending'`, `tipper_opt_in=true`, valid `tipper_phone_e164`.
+  - Throttle: **max 1/24h** and **max 2 total** per tip (check `reminder_sent_at` history; for simplicity store the last timestamp and a small counter).
+  - Sends SMS via Twilio with your reminder template and deep-link back to the payment step.
+  - Record `reminder_sent_at` (and optional `reminder_count`).
+
+- **UI (Pending Tips card):** show **Approve | Reject | Reminder**. Disable **Reminder** if phone missing/opt-in false, or throttle exceeded; show tooltip reason.
+
+### B5) Client behavior (React + TanStack Query)
+- On **Continue from Details**:
+  - Call `POST /api/tips/attempt` before routing to payment selection.
+  - Also **stash a tiny local backup**: `localStorage['tip_attempt.<session_id>']= {name, phone, email, ts}` for offline/refresh resilience; clear it on confirm/reject.
+- On **mount of Details**:
+  - Try `GET /api/tips/attempt?session_id=…`; if 404, fall back to localStorage draft; hydrate the form.
+- After **Approve** or Stripe webhook confirmation:
+  - Invalidate analytics cache; show success. Thank-you SMS happens server-side (idempotent).
+
+---
+
+## C. Test Plan (fast path for QA)
+
+> Use one **Stripe** flow and one **P2P** flow. Assume `ALLOTTED_SESSION_MINUTES` is valid and auth is already gated by the previous playbook.
+
+### C1. Persistence across refresh
+1. Start a tip, **fill Details** (name + choose **Phone**, enter real Twilio-capable test number, tick “opt-in” if present).  
+2. **Network tab**: verify `POST /api/tips/attempt` 200 and DB row created (status `pending`) with `tipper_*` fields set. Capture `tipId`.  
+3. **Hard refresh** immediately on the **Details** step.  
+4. **Expect:** Details form **repopulates** from `GET /api/tips/attempt` (not localStorage).  
+5. Switch contact method to **Email**, refresh again → verify repopulated accordingly.
+
+### C2. Stripe confirmation → Thank-you SMS
+1. Proceed with **Stripe test** payment (success).  
+2. Webhook fires; server calls `confirm` path → **status becomes `confirmed`**.  
+3. **Logs/Network:** `emitTipConfirmed` called once; `thankyou_sent_at` set.  
+4. **Expect:** Twilio task outbound; SMS delivered to the phone (or Twilio test verification).  
+5. **Replay webhook** or refresh page: **no duplicate SMS** (idempotency holds).
+
+### C3. P2P approval → Thank-you SMS
+1. Start a new tip via **Cash App/Venmo**; fill **phone** and opt-in; stop at pending (no external payment).  
+2. Open **Tip Management** → the tip shows as **Pending**.  
+3. Click **Approve**.  
+4. **Expect:** Status flips to `confirmed`; `emitTipConfirmed` runs; **one SMS** sent; `thankyou_sent_at` populated.
+
+### C4. **Reminder** action on pending
+1. Create another pending P2P tip with phone + opt-in.  
+2. In Tip Management, click **Reminder**.  
+3. **Expect:**  
+   - Endpoint `POST /api/tips/:id/remind` 200.  
+   - Twilio send executed; `reminder_sent_at` set; UI disables Reminder (tooltip: “Remind again in 24h”).  
+4. Try sending another reminder immediately → **blocked** with 429/validation message.  
+5. Exceed **max 2 reminders** across days → blocked with clear message.
+
+### C5. Validation & safety
+- Submit invalid phone → API rejects with 400; UI inline error.  
+- Opt-in unchecked → `attempt` saves but **Reminder** button hidden/disabled and **no SMS** after confirm.  
+- Remove phone before Approve → confirm succeeds **without** SMS.
+
+### C6. Non-cacheable, privacy
+- Protected responses for `attempt/confirm/remind` have `Cache-Control: no-store`.  
+- PII only present when `opt_in=true`; exporting analytics should **not** include tipper phone by default.
+
+---
+
+## D. Twilio correctness checklist
+
+- **Env vars loaded** in server process: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`.  
+- **Phone format:** normalize to **E.164** on write; reject non-E.164.  
+- **Single send point:** All SMS originate in **server** (webhook/approve/remind), never in client.  
+- **Idempotency:** thank-you guarded by `thankyou_sent_at IS NULL`.  
+- **Compliance:** Respect **STOP/START/HELP** if you already ingest inbound; otherwise, only send to explicit `opt_in=true`.  
+- **Error surfacing:** log Twilio SID + correlation ID; do not log phone numbers in plain text.
+
+---
+
+## E. What to hand to the engineer (minimal changes)
+
+1. **DB migration:** add 6 columns to `tips` as listed in **B1** (no breaking changes).  
+2. **Endpoints:**  
+   - `POST /api/tips/attempt` (upsert by `session_id, profile_id`).  
+   - `POST /api/tips/:id/confirm` (called by Stripe webhook and Approve).  
+   - `POST /api/tips/:id/remind` with throttling.  
+   - `GET /api/tips/attempt?session_id=…` (prefill on refresh).
+3. **Server helpers:**  
+   - `emitTipConfirmed(tip)` → idempotent thank-you SMS.  
+   - `sendReminder(tip)` → rate-limited.  
+   - `normalizeToE164(phone)`, `isReminderAllowed(tip)`.
+4. **Client:**  
+   - On leaving **Details**, call `attempt` and stash a local draft; on mount, fetch `attempt` to prefill.  
+   - Pending card: **Approve | Reject | Reminder**; disable Reminder when not allowed; show tooltip.
+
+---
+
+## F. Done criteria
+- Details persist across refresh (server-backed).  
+- Stripe confirmations and P2P approvals both send **one** thank-you SMS when opt-in+phone exist.  
+- Reminder button present on pending tips, throttled, and auditable.  
+- No duplicate texts; no texts without consent; no sensitive fields leaked in analytics.  
+- All tests in **C1–C6** pass on iOS Safari and Android Chrome.
+
+> This is the smallest, scalable fix that aligns your current stack (Neon+Drizzle, JWT cookies, React + TanStack Query, Twilio) with the UX you described—without refactoring flows or introducing heavy new infra.
