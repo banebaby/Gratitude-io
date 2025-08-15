@@ -50,8 +50,15 @@ class NotificationService {
       phoneNumber: process.env.TWILIO_PHONE_NUMBER || ''
     };
 
-    if (smsConfig.accountSid && smsConfig.authToken) {
+    if (smsConfig.accountSid && smsConfig.authToken && smsConfig.phoneNumber) {
       this.twilioClient = twilio(smsConfig.accountSid, smsConfig.authToken);
+      console.log(`Twilio initialized with phone number: ${smsConfig.phoneNumber}`);
+    } else {
+      console.warn('Twilio not initialized - missing credentials:', {
+        hasAccountSid: !!smsConfig.accountSid,
+        hasAuthToken: !!smsConfig.authToken,
+        hasPhoneNumber: !!smsConfig.phoneNumber
+      });
     }
 
     this.config = {
@@ -106,13 +113,13 @@ class NotificationService {
       }
       phoneNumber = '+' + phoneNumber;
 
-      await this.twilioClient.messages.create({
+      const message = await this.twilioClient.messages.create({
         body: options.message,
         from: this.config.sms.phoneNumber,
         to: phoneNumber
       });
 
-      console.log(`SMS sent successfully to ${options.to}`);
+      console.log(`SMS sent successfully to ${options.to}, SID: ${message.sid}, Status: ${message.status}`);
       return true;
     } catch (error) {
       console.error('SMS send error:', error);
