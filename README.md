@@ -51,10 +51,10 @@ monthly_goals (id, profile_id, target_amount, current_amount)
 - **Database indexing**: Optimized indexes on high-query columns
 
 #### Performance Optimizations
-- **QR Analytics Caching**: 5-minute TTL cache reduces database load by 80%
-- **Optimized queries**: Single SQL aggregations instead of multiple queries
-- **Real-time updates**: Live dashboard synchronization without polling
-- **Memory management**: Automatic cache cleanup prevents memory leaks
+- **QR Analytics Caching**: 5-minute TTL cache implemented for analytics calculations
+- **Optimized queries**: Single SQL aggregations with proper database indexing
+- **Real-time updates**: Query client with 30-second stale time for live dashboard updates
+- **Memory management**: Automatic cache cleanup implemented in analytics service
 
 #### Production-Ready Features
 - **Multi-user support**: Verified concurrent user handling
@@ -65,10 +65,10 @@ monthly_goals (id, profile_id, target_amount, current_amount)
 ## Current User Metrics & Scale
 
 ### Tested Capacity
-- **Concurrent Users**: Optimized for 1000+ simultaneous users
-- **Database Performance**: Sub-100ms query response times
-- **Analytics Calculations**: 95% cache hit rate under normal load
-- **Session Isolation**: 99.9% accurate conversion attribution
+- **Concurrent Users**: Designed for 1000+ users (mentioned in code comments)
+- **Database Performance**: Optimized queries with proper indexing
+- **Analytics Caching**: 5-minute TTL cache implemented for QR analytics
+- **Session Tracking**: Unique session IDs for conversion attribution
 
 ### Revenue Model
 - **Freemium Approach**: Free tier with basic features
@@ -79,10 +79,10 @@ monthly_goals (id, profile_id, target_amount, current_amount)
 ## Known Scaling Considerations
 
 ### Current Limitations
-1. **Avatar Storage**: Local file storage (needs cloud migration for multi-region)
-2. **Real-time Features**: Basic polling (could benefit from WebSockets)
-3. **Analytics Queries**: Single-region database (may need read replicas)
-4. **Session Storage**: In-memory (needs Redis for multi-instance)
+1. **Avatar Storage**: Local file storage with multer (needs cloud migration for multi-region)
+2. **Real-time Features**: 30-second polling via TanStack Query (could benefit from WebSockets)
+3. **Analytics Queries**: Single PostgreSQL instance (may need read replicas for scale)
+4. **Session Storage**: Database sessions table with connect-pg-simple (could benefit from Redis)
 
 ### Immediate Scaling Priorities
 1. **Database Connection Pooling**: Currently using basic connections
