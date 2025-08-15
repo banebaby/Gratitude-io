@@ -1,0 +1,244 @@
+# PENDING-CARD-UI + REMINDER: Drop-in Spec, Fix Plan, and QA
+
+You reported:
+- “Two of those are on one account and the other has one… still no Reminder button.”
+- “Resize all three to look beautiful side-by-side and redesign that section so it works.”
+
+This file gives:
+1) **Why the Reminder button isn’t showing** (hard checks),
+2) **The exact UI/logic patch** (React + Tailwind/shadcn),
+3) **How to test it fast** (QA steps).
+
+---
+
+## 0) Why the Reminder button is missing (verify first — do not edit UI until these pass)
+
+For each **pending** tip that *should* show Reminder, confirm **all** of the following are true in the API payload that feeds the Pending list:
+
+- `status === "pending"`
+- `tipper_opt_in === true`
+- `tipper_phone_e164` is a non-empty **E.164** string (e.g., `+15555550123`)
+- Throttle gates:  
+  - `reminder_count < 2` (or not present)  
+  - `!reminder_sent_at` **OR** `now - reminder_sent_at >= 24h`
+
+If any is false/undefined or fields are missing from the list endpoint, the UI will correctly hide/disable Reminder.
+
+**Quick check (DevTools → Network → GET /api/tips/pending):**  
+Look at each returned tip. If those fields aren’t present, **add them to the response DTO**.
+
+---
+
+## 1) UI/Logic Patch (minimal, scalable)
+
+### 1.1 Grid Layout (three cards side-by-side on desktop)
+- **Container**: `grid gap-4 sm:grid-cols-2 lg:grid-cols-3`
+- **Card**: consistent padding, rounded corners, subtle border.
+
+```tsx
+// TipList.tsx
+type Tip = {
+  id: string;
+  profile_id: string;
+  amount: number;
+  payment_method: 'stripe'|'cashapp'|'venmo'|'zelle';
+  created_at: string;
+  status: 'pending'|'confirmed'|'rejected';
+  tipper_opt_in: boolean;
+  tipper_phone_e164?: string|null;
+  reminder_sent_at?: string|null;
+  reminder_count?: number|null;
+  display_from?: string; // e.g., "Test payment"
+};
+
+export function TipList({ tips }: { tips: Tip[] }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {tips.map((t) => <TipCard key={t.id} tip={t} />)}
+    </div>
+  );
+}
+
+1.2 Card UI with Approve | Reject | Reminder actions
+	•	Buttons render on one row, equal widths.
+	•	Reminder button computes canRemind from server data (no guessing on client).
+
+// TipCard.tsx
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button'; // shadcn/ui
+import { formatCurrency } from '@/lib/format';
+
+function canRemind(t: Tip) {
+  if (t.status !== 'pending') return false;
+  if (!t.tipper_opt_in) return false;
+  if (!t.tipper_phone_e164) return false;
+  const count = t.reminder_count ?? 0;
+  if (count >= 2) return false;
+  if (!t.reminder_sent_at) return true;
+  return (Date.now() - new Date(t.reminder_sent_at).getTime()) >= 24*60*60*1000;
+}
+
+export function TipCard({ tip }: { tip: Tip }) {
+  const qc = useQueryClient();
+
+  const approve = useMutation({
+    mutationFn: async () =>
+      fetch(`/api/tips/${tip.id}/confirm`, { method: 'POST' }).then(r => {
+        if (!r.ok) throw new Error('approve failed'); return r.json();
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tips','pending'] }),
+  });
+
+  const reject = useMutation({
+    mutationFn: async () =>
+      fetch(`/api/tips/${tip.id}/reject`, { method: 'POST' }).then(r => {
+        if (!r.ok) throw new Error('reject failed'); return r.json();
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tips','pending'] }),
+  });
+
+  const remind = useMutation({
+    mutationFn: async () =>
+      fetch(`/api/tips/${tip.id}/remind`, { method: 'POST' }).then(r => {
+        if (!r.ok) throw new Error('remind failed'); return r.json();
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tips','pending'] }),
+  });
+
+  const showReminder = canRemind(tip);
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="text-2xl font-semibold">{formatCurrency(tip.amount)}</div>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs capitalize">
+          {tip.payment_method}
+        </span>
+      </div>
+
+      <div className="mb-4 text-xs text-white/60">
+        <span className="mr-2">From: {tip.display_from ?? '—'}</span>
+        <span>• {new Date(tip.created_at).toLocaleString()}</span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <Button
+          onClick={() => approve.mutate()}
+          disabled={approve.isPending}
+          className="w-full"
+          variant="success"
+        >
+          Approve
+        </Button>
+
+        <Button
+          onClick={() => reject.mutate()}
+          disabled={reject.isPending}
+          className="w-full"
+          variant="destructive"
+        >
+          Reject
+        </Button>
+
+        {showReminder ? (
+          <Button
+            onClick={() => remind.mutate()}
+            disabled={remind.isPending}
+            className="w-full"
+            variant="secondary"
+          >
+            Reminder
+          </Button>
+        ) : (
+          <Button className="w-full" variant="secondary" disabled title={reminderWhy(tip)}>
+            Reminder
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function reminderWhy(t: Tip) {
+  if (t.status !== 'pending') return 'Only pending tips can be reminded';
+  if (!t.tipper_opt_in) return 'Tipper did not opt-in to SMS';
+  if (!t.tipper_phone_e164) return 'Missing phone number';
+  const count = t.reminder_count ?? 0;
+  if (count >= 2) return 'Max 2 reminders reached';
+  return 'Available again after 24 hours';
+}
+
+Design
+	•	Buttons are the same height, full width in a 3-column grid: perfect alignment on each card.
+	•	On smaller screens, grid collapses to two columns (container) but buttons remain 3 equal columns inside each card, so “Approve | Reject | Reminder” always line up.
+	•	Use shadcn variants: map success to green, destructive to red; secondary neutral for Reminder.
+
+1.3 Backend contracts (must exist for UI above)
+	•	GET /api/tips/pending returns the fields used by canRemind:
+status, tipper_opt_in, tipper_phone_e164, reminder_sent_at, reminder_count
+	•	POST /api/tips/:id/remind (returns 200 + updated tip)
+Throttled (24h, max 2). Twilio body must include amount and deep link.
+	•	POST /api/tips/:id/confirm and POST /api/tips/:id/reject unchanged.
+
+⸻
+
+2) QA — What to test right now (covers your “two on one account, one on the other” case)
+
+A. Layout & visibility
+	1.	Seed two pending tips for Account A and one pending for Account B (all with tipper_opt_in=true and valid tipper_phone_e164).
+	2.	Go to Tip Management → Pending.
+	3.	Expect: Three cards in a neat grid (desktop: 3 across).
+Each card shows Approve | Reject | Reminder on one line, equal widths.
+
+B. Reminder button gating (all 5 reasons)
+
+For each case, ensure Reminder is disabled with correct tooltip:
+	•	Not pending → “Only pending tips…”
+	•	Not opted-in → “Tipper did not opt-in…”
+	•	Missing phone → “Missing phone number”
+	•	Throttled <24h → “Available again after 24 hours”
+	•	Max reminders reached → “Max 2 reminders reached”
+
+C. Reminder send
+	1.	Click Reminder on one of Account A’s tips.
+	•	Expect: POST /remind → 200; Twilio sends exactly 1 message; reminder_sent_at set; UI disables Reminder with cooldown tooltip.
+	2.	Click Reminder again immediately → blocked; HTTP 429 or 400 surfaced.
+
+D. Approve send (idempotency)
+	1.	Approve the other Account A pending tip.
+	•	Expect: status → confirmed; one Thank-You SMS if phone+opt-in; no duplicates on refresh/webhook replay.
+
+E. Cross-account separation
+	•	Switch to Account B and send a Reminder.
+Expect: It affects only that tip; Account A cards unchanged.
+
+F. Responsive layout
+	•	Shrink viewport to tablet/mobile.
+Expect: Card grid collapses (2 cols → 1), but the three buttons remain side-by-side (3 equal columns) without wrapping or misalignment.
+
+⸻
+
+3) If Reminder still doesn’t show — fix in this order
+	1.	API payload: ensure Pending endpoint includes status, tipper_opt_in, tipper_phone_e164, reminder_sent_at, reminder_count.
+	2.	Data: those fields satisfy the gates listed in 0).
+	3.	Selector: the UI is reading the correct fields (no typos; no stale cache).
+	4.	Styling: confirm the Reminder node exists in DOM (not hidden by CSS).
+	5.	Mutations: endpoints return 200 and invalidate ['tips','pending'].
+
+⸻
+
+4) Content of SMS (QA verify)
+	•	Reminder SMS includes amount, worker/profile name, and deep link back to the payment session.
+	•	Thank-You SMS (on Approve/Stripe) sends once; check thankyou_sent_at.
+
+⸻
+
+5) Done when
+	•	All three cards appear side-by-side on desktop and look consistent.
+	•	Each card shows Approve | Reject | Reminder with correct gating.
+	•	Reminder sends exactly one SMS, throttles for 24h, and respects max 2 total.
+	•	Approve sends exactly one Thank-You when eligible.
+	•	Switching accounts never cross-contaminates state.
+
+This patch is minimal, UI-first, and safe for scale (no client guesses; server controls the gates).
+

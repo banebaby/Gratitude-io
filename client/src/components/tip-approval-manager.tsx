@@ -95,6 +95,26 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
     sendReminderMutation.mutate(tipId);
   };
 
+  // Reminder button gating logic from spec
+  const canRemind = (tip: Tip) => {
+    if (tip.status !== 'pending' && tip.verificationStatus !== 'pending') return false;
+    if (!tip.tipperOptIn) return false;
+    if (!tip.tipperPhoneE164) return false;
+    const count = tip.reminderCount ?? 0;
+    if (count >= 2) return false;
+    if (!tip.reminderSentAt) return true;
+    return (Date.now() - new Date(tip.reminderSentAt).getTime()) >= 24*60*60*1000;
+  };
+
+  const reminderWhy = (tip: Tip) => {
+    if (tip.status !== 'pending' && tip.verificationStatus !== 'pending') return 'Only pending tips can be reminded';
+    if (!tip.tipperOptIn) return 'Tipper did not opt-in to SMS';
+    if (!tip.tipperPhoneE164) return 'Missing phone number';
+    const count = tip.reminderCount ?? 0;
+    if (count >= 2) return 'Max 2 reminders reached';
+    return 'Available again after 24 hours';
+  };
+
 
   // Fetch all tips for unified management (approval + verification) with live updates and detailed logging
   const { data: tips = [], isLoading: tipsLoading } = useQuery({
@@ -373,38 +393,22 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
               <p className="text-sm text-slate-500 dark:text-slate-500 mt-1">Tips will appear here when customers leave them</p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {tips.map((tip) => (
                 <div 
                   key={tip.id} 
-                  className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 border border-slate-200 dark:border-slate-700"
+                  className="rounded-xl border border-white/10 bg-white/5 backdrop-blur p-4 dark:bg-slate-800/50 dark:border-slate-700 shadow-lg"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-3 flex-1">
-                      <div className="w-12 h-12 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-white font-bold text-sm">${tip.amount}</span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                          {tip.customerName || 'Anonymous Customer'}
-                        </p>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm text-slate-600 dark:text-slate-400 capitalize">{tip.paymentMethod}</p>
-                          <Badge className={getStatusColor(tip.verificationStatus)}>
-                            {tip.verificationStatus === 'pending' ? 'Awaiting Approval' : tip.verificationStatus === 'approved' ? 'Approved' : tip.verificationStatus}
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-500 text-right whitespace-nowrap flex-shrink-0">
-                      {new Date(tip.createdAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        hour12: true
-                      })}
-                    </div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className="text-2xl font-semibold text-slate-800 dark:text-slate-100">${tip.amount}</div>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs capitalize text-slate-600 dark:text-slate-400">
+                      {tip.paymentMethod}
+                    </span>
+                  </div>
+
+                  <div className="mb-4 text-xs text-white/60 dark:text-slate-500">
+                    <span className="mr-2">From: {tip.customerName || tip.tipperName || 'Anonymous'}</span>
+                    <span>• {new Date(tip.createdAt).toLocaleString()}</span>
                   </div>
                   
                   {tip.note && (
@@ -444,60 +448,35 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                     </div>
                   )}
 
-                  {/* BEAUTIFUL ACTION BUTTONS - Always show 3 buttons side by side */}
+                  {/* BEAUTIFUL 3-COLUMN ACTION BUTTONS with proper gating */}
                   {tip.verificationStatus === 'pending' && (
-                    <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                    <div className="grid grid-cols-3 gap-3">
                       {/* Approve Button */}
                       <Button
-                        size="sm"
                         onClick={() => handleApprove(tip.id)}
                         disabled={processTipMutation.isPending}
-                        className="bg-green-600 hover:bg-green-700 text-white py-3 px-4 text-sm font-medium"
+                        className="w-full bg-green-600 hover:bg-green-700 text-white"
+                        variant="default"
                       >
-                        <CheckCircle className="w-4 h-4 mr-2" />
                         Approve
                       </Button>
                       
-                      {/* Reminder Button - ALWAYS show if contact info exists */}
-                      {(tip.tipperPhoneE164 || tip.tipperEmail || tip.customerPhone || tip.customerEmail) ? (
-                        <Button
-                          size="sm"
-                          onClick={() => handleSendReminder(tip.id)}
-                          disabled={sendReminderMutation.isPending}
-                          className="bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 text-sm font-medium"
-                        >
-                          <Send className="w-4 h-4 mr-2" />
-                          Remind
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          disabled
-                          className="bg-gray-300 text-gray-500 py-3 px-4 text-sm cursor-not-allowed"
-                        >
-                          <Send className="w-4 h-4 mr-2" />
-                          No Contact
-                        </Button>
-                      )}
-                      
-                      {/* Deny Button */}
+                      {/* Reject Button */}
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button
-                            size="sm"
                             variant="destructive"
                             disabled={processTipMutation.isPending}
-                            className="bg-red-600 hover:bg-red-700 text-white py-3 px-4 text-sm font-medium"
+                            className="w-full bg-red-600 hover:bg-red-700 text-white"
                           >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Deny
+                            Reject
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Reject Tip?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This will reject the ${tip.amount} tip from {tip.customerName || 'Anonymous Customer'}. The tip will be marked as rejected and won't count towards earnings.
+                              This will reject the ${tip.amount} tip from {tip.customerName || tip.tipperName || 'Anonymous'}. The tip will be marked as rejected and won't count towards earnings.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -511,6 +490,27 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                      
+                      {/* Reminder Button with proper gating */}
+                      {canRemind(tip) ? (
+                        <Button
+                          onClick={() => handleSendReminder(tip.id)}
+                          disabled={sendReminderMutation.isPending}
+                          className="w-full"
+                          variant="secondary"
+                        >
+                          Reminder
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="w-full" 
+                          variant="secondary" 
+                          disabled 
+                          title={reminderWhy(tip)}
+                        >
+                          Reminder
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
