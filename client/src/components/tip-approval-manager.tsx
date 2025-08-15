@@ -44,6 +44,12 @@ interface Tip {
   deletedAt?: string;
   reviewText?: string;
   rating?: number;
+  // TIPPER-CONTACT fields for reminder functionality
+  tipperName?: string;
+  tipperEmail?: string;
+  tipperPhoneE164?: string;
+  tipperContactMethod?: 'email' | 'phone';
+  tipperOptIn?: boolean;
 }
 
 interface TipApprovalManagerProps {
@@ -55,12 +61,16 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   const queryClient = useQueryClient();
   const [selectedTip, setSelectedTip] = useState<Tip | null>(null);
   
-  // Send reminder mutation
+  // Send reminder mutation with detailed logging
   const sendReminderMutation = useMutation({
     mutationFn: async (tipId: string) => {
-      return apiRequest('POST', `/api/tips/${tipId}/remind`);
+      console.log(`[APPROVAL-MANAGER] Sending reminder for tip ID: ${tipId}`);
+      const result = await apiRequest('POST', `/api/tips/${tipId}/remind`);
+      console.log(`[APPROVAL-MANAGER] Reminder API response:`, result);
+      return result;
     },
     onSuccess: (data: any) => {
+      console.log(`[APPROVAL-MANAGER] Reminder sent successfully:`, data);
       toast({
         title: "Reminder sent!",
         description: `${data.method} reminder sent to ${data.sentTo}`,
@@ -71,6 +81,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
       queryClient.invalidateQueries({ queryKey: ['/api/analytics/heatmap'] });
     },
     onError: (error: any) => {
+      console.error(`[APPROVAL-MANAGER] Reminder send error:`, error);
       toast({
         title: "Error",
         description: error.message || "Failed to send reminder",
@@ -85,16 +96,58 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   };
 
 
-  // Fetch all tips for unified management (approval + verification) with live updates
-  const { data: tips = [], isLoading: tipsLoading } = useQuery<Tip[]>({
+  // Fetch all tips for unified management (approval + verification) with live updates and detailed logging
+  const { data: tips = [], isLoading: tipsLoading } = useQuery({
     queryKey: ['/api/tips/approval', profileHandle],
     enabled: !!profileHandle,
+    queryFn: async (): Promise<Tip[]> => {
+      console.log(`[APPROVAL-MANAGER] === Starting approval tips fetch for: ${profileHandle} ===`);
+      const result = await apiRequest('GET', `/api/tips/approval/${profileHandle}`);
+      console.log(`[APPROVAL-MANAGER] Raw API response:`, result);
+      console.log(`[APPROVAL-MANAGER] Number of tips returned:`, result?.length || 0);
+      
+      // Detailed logging for each tip's contact fields
+      if (result && Array.isArray(result)) {
+        result.forEach((tip: any, index: number) => {
+          console.log(`[APPROVAL-MANAGER] Tip ${index + 1} (ID: ${tip.id}) contact analysis:`, {
+            // OLD contact fields
+            customerPhone: tip.customerPhone,
+            customerEmail: tip.customerEmail,
+            customerContactType: tip.customerContactType,
+            // NEW tipper contact fields
+            tipperPhoneE164: tip.tipperPhoneE164,
+            tipperEmail: tip.tipperEmail,
+            tipperContactMethod: tip.tipperContactMethod,
+            tipperOptIn: tip.tipperOptIn,
+            tipperName: tip.tipperName,
+            // Analysis
+            hasOldContactInfo: !!(tip.customerPhone || tip.customerEmail),
+            hasNewContactInfo: !!(tip.tipperPhoneE164 || tip.tipperEmail),
+            reminderButtonWillShow: !!(tip.tipperPhoneE164 || tip.tipperEmail),
+            // Full tip data structure
+            allFields: Object.keys(tip),
+            status: tip.status,
+            verificationStatus: tip.verificationStatus
+          });
+        });
+        
+        console.log(`[APPROVAL-MANAGER] === Contact Info Summary ===`);
+        console.log(`Tips with OLD contact info: ${result.filter((tip: any) => tip.customerPhone || tip.customerEmail).length}`);
+        console.log(`Tips with NEW contact info: ${result.filter((tip: any) => tip.tipperPhoneE164 || tip.tipperEmail).length}`);
+        console.log(`Tips that will show reminder button: ${result.filter((tip: any) => tip.tipperPhoneE164 || tip.tipperEmail).length}`);
+      }
+      
+      return result as Tip[];
+    },
     refetchInterval: 1000, // Fastest refresh every 1 second
   });
 
-  const { data: stats, isLoading: statsLoading } = useQuery<ApprovalStats>({
+  const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/tips/approval/stats', profileHandle],
     enabled: !!profileHandle,
+    queryFn: async (): Promise<ApprovalStats> => {
+      return await apiRequest('GET', `/api/tips/approval/stats/${profileHandle}`);
+    },
     refetchInterval: 1000, // Fastest refresh every 1 second
   });
 
@@ -396,8 +449,17 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                         Approve
                       </Button>
                       
-                      {/* Reminder button shows only if contact info exists */}
-                      {(tip.tipperPhoneE164 || tip.tipperEmail) && (
+                      {/* Reminder button shows only if contact info exists - with logging */}
+                      {(() => {
+                        const hasContactInfo = !!(tip.tipperPhoneE164 || tip.tipperEmail);
+                        console.log(`[APPROVAL-MANAGER] Reminder button visibility for tip ${tip.id}:`, {
+                          tipperPhoneE164: tip.tipperPhoneE164,
+                          tipperEmail: tip.tipperEmail,
+                          hasContactInfo,
+                          willShowButton: hasContactInfo
+                        });
+                        return hasContactInfo;
+                      })() && (
                         <Button
                           size="sm"
                           variant="secondary"

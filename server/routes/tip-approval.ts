@@ -4,25 +4,52 @@ import { DatabaseStorage } from "../database-storage";
 const storage = new DatabaseStorage();
 
 export function registerTipApprovalRoutes(app: Express) {
-  // Get tips pending approval for profile
+  // Get tips pending approval for profile with detailed logging
   app.get('/api/tips/approval/:profileHandle', async (req, res) => {
     try {
       const { profileHandle } = req.params;
-      // Fetching approval tips for production interface
+      console.log(`[TIP-APPROVAL] === Starting approval fetch for profile: ${profileHandle} ===`);
       
       // Get profile by handle
       const profile = await storage.getProfileByHandle(profileHandle);
-      // Profile lookup completed for tip approval interface
+      console.log(`[TIP-APPROVAL] Profile lookup result:`, profile ? `Found: ${profile.id}` : 'Not found');
       
       if (!profile) {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
       // Get pending approval tips - only REAL tips based on actual payments
-      const tips = await storage.getTipsByProfile(profile.id);
-      const pendingTips = tips.filter(tip => 
+      const allTips = await storage.getTipsByProfile(profile.id);
+      console.log(`[TIP-APPROVAL] Total tips for profile: ${allTips.length}`);
+      
+      const pendingTips = allTips.filter(tip => 
         tip.verificationStatus === 'pending' && tip.status === 'completed'
       );
+      console.log(`[TIP-APPROVAL] Pending approval tips: ${pendingTips.length}`);
+
+      // Log contact field analysis for each tip
+      pendingTips.forEach((tip, index) => {
+        console.log(`[TIP-APPROVAL] Tip ${index + 1} (${tip.id}) contact fields:`, {
+          // OLD customer fields
+          customerPhone: tip.customerPhone || null,
+          customerEmail: tip.customerEmail || null,
+          customerContactType: tip.customerContactType || null,
+          // NEW tipper fields
+          tipperPhoneE164: tip.tipperPhoneE164 || null,
+          tipperEmail: tip.tipperEmail || null,
+          tipperContactMethod: tip.tipperContactMethod || null,
+          tipperOptIn: tip.tipperOptIn || null,
+          tipperName: tip.tipperName || null,
+          // Summary
+          hasAnyContactInfo: !!(tip.tipperPhoneE164 || tip.tipperEmail || tip.customerPhone || tip.customerEmail),
+          reminderEligible: !!(tip.tipperPhoneE164 || tip.tipperEmail)
+        });
+      });
+
+      console.log(`[TIP-APPROVAL] === Summary ===`);
+      console.log(`Tips being returned: ${pendingTips.length}`);
+      console.log(`Tips with tipper contact info: ${pendingTips.filter(tip => tip.tipperPhoneE164 || tip.tipperEmail).length}`);
+      console.log(`Tips with customer contact info: ${pendingTips.filter(tip => tip.customerPhone || tip.customerEmail).length}`);
 
       res.json(pendingTips);
     } catch (error) {
