@@ -18,7 +18,7 @@ import {
   MessageCircle,
   BarChart3
 } from "lucide-react";
-import AdSlot from "@/components/monetization/AdSlot";
+import { AdSlot } from "@/components/AdSlot";
 
 // Platform metrics - typical results
 const platformStats = {
