@@ -1,0 +1,224 @@
+# QA-REMINDER-BUTTON: Test Plan & Debug Guide
+**App areas:** Tip flow (Details → Payment → Success), Tip Management (Pending list), SMS via Twilio.  
+**Goal:** Users see **Approve | Reject | Reminder** on each **Pending** tip. **Reminder** sends a tip reminder SMS that includes the **selected amount** and a deep link for that specific tip/session. Nothing breaks existing flows.
+
+---
+
+## 0) Acceptance Criteria (what “done” looks like)
+
+1. **Visibility logic**
+   - On the **Tip Management → Pending Tips** card, show three actions:
+     - **Approve**, **Reject**, **Reminder**.
+   - **Reminder** is **visible and enabled** when:
+     - `status === 'pending'`
+     - `tipper_opt_in === true`
+     - `tipper_phone_e164` is present and valid
+     - Throttle not exceeded (≤2 lifetime, not within last 24h)
+   - If any precondition fails, **Reminder** is hidden or disabled with a clear tooltip (“Phone missing”, “Not opted-in”, “Try again in 24h”, etc).
+
+2. **Behavior**
+   - Clicking **Reminder** calls `POST /api/tips/:id/remind`, returns 200, then:
+     - Sends Twilio SMS **once** (logs show one outbound SID).
+     - Body contains **amount**, **worker/profile name**, and **deep link** back to payment.
+     - Persists `reminder_sent_at` (and counter if implemented).
+     - Button becomes disabled until throttle window passes.
+   - **Approve** calls `POST /api/tips/:id/confirm` and (if phone+opt-in) sends **one** Thank-You SMS (never duplicates).
+   - **Reject** leaves no SMS side-effects.
+
+3. **Persistence**
+   - Tipper **name/phone/email/opt-in** captured at **Details** step are saved in `tips` row (via `POST /api/tips/attempt`) and survive refresh.
+   - Refreshing Details repopulates fields via `GET /api/tips/attempt?session_id=...`.
+
+---
+
+## 1) Pre-Flight Checks (once per environment)
+
+- **DB migration (tips table) present:**
+  - `tipper_name text`
+  - `tipper_contact_method text`
+  - `tipper_email text`
+  - `tipper_phone_e164 text`
+  - `tipper_opt_in boolean default false`
+  - `thankyou_sent_at timestamptz`
+  - `reminder_sent_at timestamptz` (and/or `reminder_count int`)
+- **Env vars set** and visible in server logs at boot:
+  - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`
+- **Auth gate** is active (no protected UI before session check).
+- **Cache control** for protected endpoints: `Cache-Control: no-store`.
+
+---
+
+## 2) Happy-Path Tests
+
+> Use two flows: **Stripe** (webhook confirm) and **P2P** (manual approve).
+
+### T1 — Details persistence across refresh
+1. Start a tip → **Details** step.
+2. Enter **name**, choose **Phone**, enter a valid Twilio-capable number, **opt-in**.
+3. **Network**: confirm `POST /api/tips/attempt` → **200**; capture `tipId`.
+4. Hard refresh.
+5. **Expect:** `GET /api/tips/attempt?session_id=...` → 200 and UI repopulates fields.
+
+### T2 — Pending card shows **Reminder**
+1. Without paying (P2P path), navigate to **Tip Management → Pending**.
+2. **Expect:** Each pending item shows **Approve | Reject | Reminder**.
+   - If not visible, see **Section 4 – Why it’s missing**.
+
+### T3 — Reminder sends one SMS and throttles
+1. Click **Reminder**.
+2. **Network:** `POST /api/tips/:id/remind` → 200.
+3. **Server logs/Twilio console:** one outbound message SID for that tip.
+4. **Expect:** Button becomes disabled or shows cooldown.
+5. Click again within 24h → **blocked** with clear UI message (HTTP 429 or 400).
+
+### T4 — Approve sends Thank-You once
+1. On a new pending with phone+opt-in, click **Approve**.
+2. **Network:** `POST /api/tips/:id/confirm` → 200.
+3. **Expect:** Status becomes `confirmed`. Exactly **one** Thank-You SMS. Re-approving is prevented (idempotent).
+
+### T5 — Stripe confirm path parity
+1. Run full Stripe test checkout to completion.
+2. Webhook updates tip to `confirmed`.
+3. **Expect:** Exactly **one** Thank-You SMS (no duplicates on webhook retries).
+
+---
+
+## 3) Content & Data Assertions
+
+- **Reminder SMS body** includes:
+  - Worker/profile name,
+  - **Exact selected amount** (currency correct),
+  - Deep link back to payment for this tip/session.
+- **DB row (tipId) after Reminder:**
+  - `reminder_sent_at` updated (and `reminder_count`++ if used).
+- **DB row after Approve (or webhook):**
+  - `status='confirmed'`, `thankyou_sent_at` set **once**.
+- **Audit logs** show correlation ID tying UI click → API → Twilio SID.
+
+---
+
+## 4) “Why I still don’t see the Reminder button” — Debug Checklist
+
+Check **in order** (don’t change code until you verify these):
+
+1. **Status gate**
+   - The tip is **not** `pending` (already `confirmed` or `rejected`) → Reminder correctly hidden.
+
+2. **Contact prerequisites**
+   - `tipper_opt_in !== true` → hidden.
+   - `tipper_phone_e164` missing or non-E.164 → hidden/disabled.
+   - **Fix data** by redoing **Details** with **opt-in + phone** or patching via API.
+
+3. **Throttle gate**
+   - `reminder_sent_at` < 24h ago or `reminder_count` ≥ 2 → hidden/disabled.
+
+4. **API payload to UI**
+   - The Pending list API does **not** include `tipper_opt_in` / `tipper_phone_e164` / `status` → UI can’t decide; the button won’t render.
+   - **Network tab:** inspect `GET /api/tips/pending` (or equivalent) response. If fields are missing, the UI condition will always fail.
+
+5. **Conditional rendering code**
+   - The UI checks a wrong field name (e.g., `tipper_phone` vs `tipper_phone_e164`) or expects a `canRemind` flag that the server never sets.
+   - **Search:** `btn-remind`, `Reminder`, `canRemind`, `tipper_phone_e164` in the frontend.
+
+6. **Feature flag / env guard**
+   - A flag like `ENABLE_REMINDERS=false` or missing Twilio env disables the control.
+   - **Server logs:** look for “Reminders disabled” at startup.
+
+7. **Caching / stale data**
+   - TanStack Query shows a cached item without the new fields; analytics cache TTL (5 min) masks the updated tip.
+   - **Fix test:** hard refresh; clear query cache; check `staleTime` & `refetchOnWindowFocus`.
+
+8. **CSS/DOM**
+   - Button exists but is visually hidden (class conditional). Check DOM for a node with `data-testid="btn-remind"`.
+
+---
+
+## 5) API Contracts to Verify (inspect via DevTools or curl)
+
+- **Create/Update attempt (Details):**
+  - `POST /api/tips/attempt`
+  - Body: `{ session_id, profile_id|handle, amount, payment_method, tipper_name?, tipper_contact_method?, tipper_email?, tipper_phone?, tipper_opt_in }`
+  - **Expect:** 200 and tip row upserted (status `pending`).
+
+- **Prefill on refresh:**
+  - `GET /api/tips/attempt?session_id=...` → returns tip row with tipper fields.
+
+- **Approve (shared with Stripe confirm path):**
+  - `POST /api/tips/:id/confirm` → 200; sets `confirmed`; triggers Thank-You once.
+
+- **Reminder:**
+  - `POST /api/tips/:id/remind` → 200; throttled by 24h & max-count.
+  - Error cases:
+    - 400 invalid phone / not opted-in,
+    - 409 not pending,
+    - 429 throttled.
+
+**Note:** All protected endpoints return `Cache-Control: no-store`.
+
+---
+
+## 6) Negative Tests
+
+- **No phone but opt-in true** → Reminder hidden; approving sends **no** SMS.
+- **Phone present but opt-in false** → Reminder hidden; approving sends **no** SMS.
+- **Retry webhook or spam Reminder** → exactly one Thank-You; Reminder blocked until window expires.
+- **Invalid phone format** → `POST /remind` 400, UI error surfaced.
+
+---
+
+## 7) Non-Regression Guardrails
+
+- **Approve/Reject** UX unchanged and still instantaneous.
+- **No login flicker** on refresh (auth gate).
+- **Analytics** update after Approve (via invalidation or TTL).
+- **No PII leakage** in analytics/export endpoints.
+
+---
+
+## 8) What to hand back if it fails (Pinpoint the break)
+
+When the button is missing or click does nothing, capture:
+
+- **Tip row** (sanitized): `id, status, tipper_opt_in, tipper_phone_e164, reminder_sent_at, reminder_count`
+- **Network responses** for:
+  - `GET tips/pending`
+  - `POST tips/attempt`
+  - `POST tips/:id/remind`
+  - `POST tips/:id/confirm`
+- **Server log snippet** around the request (include correlation ID + Twilio SID or error).
+- **Screenshot** of the card showing missing/disabled **Reminder** with tooltip.
+
+This is sufficient for the engineer to fix without fishing.
+
+---
+
+## 9) Quick curl (optional – mirrors UI)
+
+```sh
+# Create attempt (Details)
+curl -sX POST https://<host>/api/tips/attempt \
+ -H 'Content-Type: application/json' \
+ -d '{
+  "session_id":"sess_abc",
+  "profile_handle":"swifturbane",
+  "amount":10.00,
+  "payment_method":"cashapp",
+  "tipper_name":"Test Tipper",
+  "tipper_contact_method":"phone",
+  "tipper_phone":"+15555550123",
+  "tipper_opt_in":true
+}'
+
+# Send reminder
+curl -sX POST https://<host>/api/tips/<TIP_ID>/remind
+
+# Approve
+curl -sX POST https://<host>/api/tips/<TIP_ID>/confirm
+
+
+⸻
+
+Final Note
+
+If a user reports “I don’t see the Reminder button,” do not change UI first. Verify the four gates (status, opt-in, E.164 phone, throttle) and the API payload feeding the list. In nearly all misses, the issue is a data precondition or the list API omitting required fields—fixing those makes the button appear without risking wider regressions.
+
