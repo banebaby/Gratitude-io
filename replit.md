@@ -7,6 +7,7 @@
 Preferred communication style: Simple, everyday language with viral money-focused messaging.
 UI/UX Priority: Streamlined professional interface design that matches web app consistency while maintaining animated money graphics and live updating metrics. Emphasizes visual impact with smooth number transitions and real-time synchronization.
 Brand Direction: **TipLink** - A practical, memorable name that clearly communicates the core value proposition: connecting customers to workers through digital tipping links.
+Documentation Focus: Comprehensive README created for scaling team with complete tech stack overview, current capacity metrics (1000+ users), scaling roadmap, and business model validation.
 
 # System Architecture
 
