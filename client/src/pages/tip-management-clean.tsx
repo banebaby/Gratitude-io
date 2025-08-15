@@ -22,7 +22,8 @@ import {
   Calendar,
   CreditCard,
   MessageSquare,
-  AlertCircle
+  AlertCircle,
+  Send
 } from "lucide-react";
 
 interface Tip {
@@ -37,6 +38,13 @@ interface Tip {
   note?: string;
   rating?: number;
   reviewText?: string;
+  // Reminder functionality fields
+  tipperPhoneE164?: string;
+  tipperEmail?: string;
+  tipperOptIn?: boolean;
+  tipperName?: string;
+  reminderSentAt?: string;
+  reminderCount?: number;
 }
 
 interface ApprovalStats {
@@ -169,6 +177,63 @@ export default function TipManagement() {
     }
   });
 
+  // Reminder mutation
+  const reminderMutation = useMutation({
+    mutationFn: async (tipId: string) => {
+      const response = await fetch(`/api/tips/${tipId}/remind`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to send reminder');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Reminder Sent",
+        description: `${data.method} reminder sent to ${data.sentTo}`,
+      });
+      
+      // Refresh data
+      refetchTips();
+      refetchStats();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Reminder Failed",
+        description: error.message || "Could not send reminder. Please try again.",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Reminder button gating logic
+  const canRemind = (tip: Tip) => {
+    if (tip.status !== 'pending' && tip.verificationStatus !== 'pending') return false;
+    if (!tip.tipperOptIn) return false;
+    if (!tip.tipperPhoneE164) return false;
+    const count = tip.reminderCount ?? 0;
+    if (count >= 2) return false;
+    if (!tip.reminderSentAt) return true;
+    return (Date.now() - new Date(tip.reminderSentAt).getTime()) >= 24*60*60*1000;
+  };
+
+  const reminderWhy = (tip: Tip) => {
+    if (tip.status !== 'pending' && tip.verificationStatus !== 'pending') return 'Only pending tips can be reminded';
+    if (!tip.tipperOptIn) return 'Tipper did not opt-in to SMS';
+    if (!tip.tipperPhoneE164) return 'Missing phone number';
+    const count = tip.reminderCount ?? 0;
+    if (count >= 2) return 'Max 2 reminders reached';
+    return 'Available again after 24 hours';
+  };
+
   if (tipsLoading || statsLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900/20">
@@ -289,47 +354,36 @@ export default function TipManagement() {
                 <p className="text-sm text-slate-500 mt-2">All tips have been processed</p>
               </div>
             ) : (
-              <ScrollArea className="h-[500px] pr-4">
-                <div className="space-y-4">
-                  {pendingTips.map((tip) => (
-                    <Card key={tip.id} className="bg-slate-900/50 border-slate-700">
-                      <CardContent className="p-6">
-                        <div className="flex items-start justify-between mb-4">
-                          <div>
-                            <div className="flex items-center gap-2 mb-2">
-                              <span className="text-2xl font-bold text-white">
-                                {formatCurrency(parseFloat(tip.amount))}
-                              </span>
-                              <Badge variant="outline" className="text-slate-400 border-slate-600">
-                                {tip.paymentMethod}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center gap-4 text-sm text-slate-400">
-                              <span className="flex items-center gap-1">
-                                <Calendar className="h-4 w-4" />
-                                {format(new Date(tip.createdAt), 'MMM d, yyyy h:mm a')}
-                              </span>
-                              {tip.customerName && (
-                                <span>From: {tip.customerName}</span>
-                              )}
-                            </div>
-                          </div>
-                          
-                          {tip.rating && (
-                            <div className="flex items-center gap-1">
-                              {[...Array(5)].map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className={`h-4 w-4 ${
-                                    i < tip.rating! 
-                                      ? 'text-yellow-400 fill-yellow-400' 
-                                      : 'text-slate-600'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          )}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {pendingTips.map((tip) => (
+                  <Card key={tip.id} className="rounded-xl border border-white/10 bg-white/5 backdrop-blur p-4 shadow-lg">
+                    <CardContent className="p-4">
+                        <div className="mb-3 flex items-center justify-between">
+                          <div className="text-2xl font-semibold text-white">{formatCurrency(parseFloat(tip.amount))}</div>
+                          <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs capitalize text-slate-400">
+                            {tip.paymentMethod}
+                          </span>
                         </div>
+
+                        <div className="mb-4 text-xs text-slate-400">
+                          <span className="mr-2">From: {tip.customerName || tip.tipperName || 'Anonymous'}</span>
+                          <span>• {format(new Date(tip.createdAt), 'MMM d, h:mm a')}</span>
+                        </div>
+
+                        {tip.rating && (
+                          <div className="mb-3 flex items-center gap-1">
+                            {[...Array(5)].map((_, i) => (
+                              <Star
+                                key={i}
+                                className={`h-4 w-4 ${
+                                  i < tip.rating! 
+                                    ? 'text-yellow-400 fill-yellow-400' 
+                                    : 'text-slate-600'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        )}
 
                         {(tip.note || tip.reviewText) && (
                           <div className="mb-4 p-3 bg-slate-800/50 rounded-lg">
