@@ -46,7 +46,7 @@ async function getCached<T>(key: string, ttlMs: number, compute: () => Promise<T
   return p;
 }
 
-export function invalidateMetricsForProfile(profileId: string | number) {
+export function invalidateMetricsForProfile(profileId: string) {
   const needle = `profileId=${profileId}`;
   const keysToDelete = Array.from(memory.keys()).filter(k => k.includes(needle));
   keysToDelete.forEach(k => memory.delete(k));
@@ -81,6 +81,13 @@ function parsePositiveInt(v: any, fallback: number) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
+function validateUuid(v: any): string | null {
+  if (typeof v !== 'string') return null;
+  // Basic UUID format validation (36 chars with hyphens in correct positions)
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(v) ? v : null;
+}
+
 function sendJson(res: Response, data: any) {
   res.setHeader('Cache-Control', 'private, max-age=0, no-store'); // protected content
   res.setHeader('X-Metrics-Generated-At', new Date().toISOString());
@@ -88,7 +95,7 @@ function sendJson(res: Response, data: any) {
 }
 
 // Core SQL helpers — compact, single round-trips.
-async function querySummary(db: NeonHttpDatabase<any>, profileId: number, sinceIso?: string, untilIso?: string): Promise<Summary> {
+async function querySummary(db: NeonHttpDatabase<any>, profileId: string, sinceIso?: string, untilIso?: string): Promise<Summary> {
   // Boundaries (inclusive start, exclusive end)
   const since = sinceIso ? new Date(sinceIso) : new Date(0);
   const until = untilIso ? new Date(untilIso) : new Date();
@@ -164,7 +171,7 @@ async function querySummary(db: NeonHttpDatabase<any>, profileId: number, sinceI
   };
 }
 
-async function querySeries(db: NeonHttpDatabase<any>, profileId: number, days: number): Promise<Series> {
+async function querySeries(db: NeonHttpDatabase<any>, profileId: string, days: number): Promise<Series> {
   const now = new Date();
   const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 
@@ -195,11 +202,11 @@ async function querySeries(db: NeonHttpDatabase<any>, profileId: number, days: n
 export function registerMetricsRoutes(app: Express, deps: { db: NeonHttpDatabase<any> }) {
   const { db } = deps;
 
-  // GET /api/metrics/summary?profileId=123&since=ISO&until=ISO
+  // GET /api/metrics/summary?profileId=uuid&since=ISO&until=ISO
   app.get('/api/metrics/summary', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const profileId = parsePositiveInt(req.query.profileId, 0);
-      if (!profileId) return res.status(400).json({ error: 'profileId required' });
+      const profileId = validateUuid(req.query.profileId);
+      if (!profileId) return res.status(400).json({ error: 'Valid profileId (UUID) required' });
       const since = typeof req.query.since === 'string' ? req.query.since : undefined;
       const until = typeof req.query.until === 'string' ? req.query.until : undefined;
 
@@ -210,11 +217,11 @@ export function registerMetricsRoutes(app: Express, deps: { db: NeonHttpDatabase
     } catch (e) { next(e); }
   });
 
-  // GET /api/metrics/timeseries?profileId=123&days=30
+  // GET /api/metrics/timeseries?profileId=uuid&days=30
   app.get('/api/metrics/timeseries', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const profileId = parsePositiveInt(req.query.profileId, 0);
-      if (!profileId) return res.status(400).json({ error: 'profileId required' });
+      const profileId = validateUuid(req.query.profileId);
+      if (!profileId) return res.status(400).json({ error: 'Valid profileId (UUID) required' });
       const days = Math.min(parsePositiveInt(req.query.days, DEFAULT_RANGE_DAYS), MAX_RANGE_DAYS);
 
       const key = cacheKey({ kind: 'ts', profileId, days });

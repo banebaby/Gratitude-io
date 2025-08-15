@@ -27,25 +27,27 @@ export default function Dashboard() {
     retry: false,
   });
 
-  // Fetch analytics - force fresh data
+  // Fetch fast metrics - optimized performance
   const { data: analytics, isLoading: analyticsLoading, refetch: refetchAnalytics } = useQuery({
-    queryKey: ['/api/analytics'],
+    queryKey: ['/api/metrics/summary', (profile as any)?.id],
     queryFn: async () => {
-      const res = await fetch('/api/analytics', {
+      const profileId = (profile as any)?.id;
+      if (!profileId) throw new Error('Profile ID required for metrics');
+      const res = await fetch(`/api/metrics/summary?profileId=${profileId}`, {
         credentials: 'include',
         headers: {
           'Cache-Control': 'no-cache',
           'Pragma': 'no-cache'
         }
       });
-      if (!res.ok) throw new Error('Failed to fetch analytics');
+      if (!res.ok) throw new Error('Failed to fetch metrics');
       return res.json();
     },
-    enabled: !!authUser,
+    enabled: !!authUser && !!(profile as any)?.id,
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: 1000, // Fastest refresh every 1 second
+    refetchInterval: 5000, // Optimized to 5 seconds with new fast metrics
   });
 
   // Typing animation effect
@@ -69,12 +71,12 @@ export default function Dashboard() {
     return () => clearInterval(timer);
   }, [authUser, fullText]);
 
-  // Safe stats with proper fallbacks
+  // Safe stats with proper fallbacks - mapped from metrics API response
   const stats = {
-    totalEarnings: (analytics as any)?.totalEarnings || 0,
+    totalEarnings: (analytics as any)?.totalEarned || 0,
     todayEarnings: (analytics as any)?.todayEarnings || 0,
     todayTips: (analytics as any)?.todayTips || 0,
-    qrScans: (analytics as any)?.qrScans || 0,
+    qrScans: (analytics as any)?.uniqueScans || 0,
     conversionRate: (analytics as any)?.conversionRate || 0,
   };
 
