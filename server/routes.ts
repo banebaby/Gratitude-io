@@ -165,17 +165,8 @@ async function sendThankYouSMS(tip: any) {
   }
 }
 
-// B4) Send reminder SMS via Twilio
+// B4) Send reminder SMS via Twilio - Fixed to use NotificationService
 async function sendReminderSMS(tip: any) {
-  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
-  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
-  const twilioFromNumber = process.env.TWILIO_FROM_NUMBER;
-
-  if (!twilioSid || !twilioToken || !twilioFromNumber) {
-    console.warn('Twilio credentials not configured, skipping SMS');
-    return;
-  }
-
   try {
     // Get profile for personalization
     const profile = await storage.getProfile(tip.profileId);
@@ -191,13 +182,15 @@ async function sendReminderSMS(tip: any) {
 
     console.log(`[TWILIO] Sending reminder SMS to ${tip.tipperPhoneE164}: ${message}`);
     
-    // TODO: Implement actual Twilio SDK call
-    // const twilio = require('twilio')(twilioSid, twilioToken);
-    // await twilio.messages.create({
-    //   body: message,
-    //   from: twilioFromNumber,
-    //   to: tip.tipperPhoneE164,
-    // });
+    // Use the notification service for SMS delivery
+    const success = await notificationService.sendSMS({
+      to: tip.tipperPhoneE164,
+      message: message
+    });
+
+    if (!success) {
+      console.warn(`Failed to send reminder SMS to ${tip.tipperPhoneE164} - service not configured`);
+    }
 
   } catch (error) {
     console.error('Failed to send reminder SMS:', error);
@@ -1503,7 +1496,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         reminderCount: reminderCount + 1,
       } as any);
 
-      res.json({ success: true, message: 'Reminder sent successfully' });
+      res.json({ 
+        success: true, 
+        message: 'Reminder sent successfully',
+        sentTo: tip.tipperPhoneE164 || tip.tipperEmail,
+        method: tip.tipperPhoneE164 ? 'SMS' : 'Email'
+      });
 
     } catch (error) {
       console.error('Reminder send error:', error);
