@@ -68,9 +68,9 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
-      refetchInterval: false,
-      refetchOnWindowFocus: false,
-      staleTime: 2 * 60 * 1000, // 2 minutes for Pro account data
+      refetchInterval: 30 * 1000, // Refresh every 30 seconds for multi-user real-time updates
+      refetchOnWindowFocus: true, // Refetch when user switches back to tab
+      staleTime: 30 * 1000, // 30 seconds stale time for real-time multi-user analytics
       gcTime: 5 * 60 * 1000, // 5 minutes garbage collection
       retry: 1, // Retry once for network errors
     },

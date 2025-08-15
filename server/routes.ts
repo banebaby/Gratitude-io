@@ -825,7 +825,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Track QR code scans
+  // Track QR code scans - Enhanced for multi-user isolation
   app.post('/api/qr/track', async (req, res) => {
     try {
       const { userHandle, metadata } = req.body;
@@ -840,10 +840,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      // Track the QR scan in analytics
-      await storage.trackQRScan(profile.userId, metadata);
+      // Enhanced QR scan tracking with proper session isolation
+      const scanData = {
+        profileId: profile.id,
+        sessionId: req.body.sessionId || `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        ipAddress: req.ip || req.connection.remoteAddress || '',
+        userAgent: req.headers['user-agent'] || '',
+        referrer: req.headers.referer || '',
+        deviceInfo: metadata?.deviceInfo || '',
+        location: metadata?.location || null
+      };
+
+      // Create QR scan record with proper user isolation
+      await storage.createQrScan(scanData);
       
-      res.json({ success: true });
+      // Prevent caching of tracking requests
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache'
+      });
+      
+      res.json({ success: true, sessionId: scanData.sessionId });
     } catch (error) {
       console.error('QR tracking error:', error);
       res.status(500).json({ error: 'Failed to track QR scan' });
@@ -1094,7 +1111,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // CRITICAL: Update analytics for real-time dashboard synchronization
-      await storage.updateAnalyticsForTip(profileId, newTip);
+      try {
+        await storage.updateAnalyticsForTip(profileId, newTip);
+        
+        // MULTI-USER FIX: Invalidate cached analytics for real-time updates
+        const { dailyCacheService } = await import('./daily-cache-service');
+        const profile = await storage.getProfileById(profileId);
+        if (profile) {
+          await dailyCacheService.invalidateUserCache(profile.userId);
+        }
+      } catch (analyticsError) {
+        console.error('Analytics update error:', analyticsError);
+        // Don't fail tip creation if analytics update fails
+      }
 
       // Send real-world notifications for new tip
       try {
@@ -1393,11 +1422,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalQrScans += profileScans.length;
       }
       
-      // Add cache-control headers to prevent caching
+      // Add cache-control headers to prevent caching and ensure real-time multi-user updates
       res.set({
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Cache-Control': 'no-cache, no-store, must-revalidate, private',
         'Pragma': 'no-cache',
-        'Expires': '0'
+        'Expires': '0',
+        'ETag': `"${userId}-${Date.now()}"`, // User-specific cache busting
+        'Vary': 'Authorization, Cookie'
       });
       
       res.json({
@@ -1747,11 +1778,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Add cache-control headers to prevent caching
+      // Add cache-control headers to prevent caching and ensure real-time multi-user updates
       res.set({
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Cache-Control': 'no-cache, no-store, must-revalidate, private',
         'Pragma': 'no-cache',
-        'Expires': '0'
+        'Expires': '0',
+        'ETag': `"${userId}-heatmap-${Date.now()}"`, // User-specific cache busting
+        'Vary': 'Authorization, Cookie'
       });
       
       res.json(heatmapData);
