@@ -1,0 +1,138 @@
+# AUTH-REFRESH-LOCKDOWN: QA Playbook for “Login Flicker on Refresh” and “Expired Sessions Still See Dashboard”
+
+**Goal**
+- **No flicker**: When a *logged-in* user refreshes the page (within session time), the app **does not** show the login screen; it restores the prior page cleanly.
+- **Hard lockout after expiry**: Once the session hits the **ALLOTTED_SESSION_MINUTES**, the user is **redirected to `/login`** and **cannot** access the dashboard (including via refresh, back button, or cached UI).
+- **No bypass**: The dashboard and any authenticated routes **never render** unless the server confirms an active session.
+
+---
+
+## TL;DR Expected Behavior (Acceptance Criteria)
+
+1. **Bootstrapped Auth Check**
+   - On first load / refresh, the app **blocks UI render** behind a lightweight loader until it calls **`GET /api/auth/session`** (or equivalent) with the `httpOnly` cookie.
+   - If **200** → render app with full context (user + permissions) and **restore the exact route** the user was on.
+   - If **401** → **redirect to `/login`** and **do not** render any protected UI.
+
+2. **Global 401 Handling**
+   - Any **401** response from the API (including during background polling) triggers:
+     - clear in-memory auth state,
+     - cache invalidation of protected data,
+     - **single redirect to `/login`**, and
+     - (optional) store `return_to=<last_route>` for post-login restore.
+
+3. **Session Expiry**
+   - After **ALLOTTED_SESSION_MINUTES** (server-enforced), the **next** API call (or the session check on refresh) returns **401**, and the user is sent to `/login`.  
+   - **No** dashboard frames/components render after expiry. No stale UI with sensitive data remains on screen.
+
+4. **Cookie & Security Flags**
+   - Auth cookie(s) are `HttpOnly`, `Secure`, `SameSite=Lax|Strict`, and **not** accessible to JS.  
+   - Client never trusts local storage for “logged-in” truth.
+
+---
+
+## Minimal Implementation (What the Code *Should* Do)
+
+> These are implementation expectations the QA will validate. They are deliberately the **easiest, least invasive** fixes consistent with your stack (Express/TS + JWT `httpOnly` cookie, React + TanStack Query, Wouter).
+
+### Backend (Express)
+- **Endpoint:** `GET /api/auth/session`
+  - **200** payload: `{ user: { id, email, roles, ... }, session: { expiresAtIso } }`
+  - **401** when:
+    - JWT missing/invalid/expired (validate `exp`),
+    - or server-side session revocation (if you keep a denylist/store).
+- **Strict expiry**: do **not** extend/refresh session on read. Only login/refresh flow may rotate tokens (if you have refresh tokens).
+- **Consistent 401**: all protected endpoints return **401** if auth fails (never 200 with empty data).
+- **Cookie flags**: `HttpOnly=true`, `Secure=true`, `SameSite=Lax (or Strict)`, `Path=/`, reasonable `Domain` (your app domain).
+- **Cache control** on protected responses: `Cache-Control: no-store` to prevent browser from showing stale private content on back/refresh.
+
+### Frontend (React 18 + Wouter + TanStack Query)
+- **Auth Bootstrap Gate** (`<AuthGate>`):
+  - On mount, run `useQuery('session', fetchSession, { retry: 0, staleTime: 0 })`.
+  - While loading: **full-screen lightweight loader** (no login dialog, no dashboard).
+  - On **success (200)**: set user context; **render children**.
+  - On **error (401)**: `navigate('/login')`; render nothing protected.
+- **Private Routes**: All dashboard routes are children of `<AuthGate>`. No protected component renders without a positive session query.
+- **Global 401 interceptor** (fetch/axios):
+  - On first **401**, clear auth context + query caches, **navigate('/login?return_to=current_path')**.
+  - Debounce to avoid multi-redirect loops.
+- **State restore after refresh**:
+  - Use router location to restore the **exact route** after a successful session check.
+  - Optional: on successful login, if `return_to` exists, navigate there.
+- **Background polling** (TanStack Query):
+  - Polling continues as normal; any **401** from a polling request triggers the global handler above.
+
+---
+
+## Test Matrix (What QA Executes)
+
+> Use two time values:
+> - **ALLOTTED_SESSION_MINUTES** (server-configured), and
+> - **BUFFER** = 1 minute beyond expiry for certainty.
+
+| ID | Scenario | Setup | Steps | Expected |
+|---:|---|---|---|---|
+| T1 | **Refresh within session** (no flicker) | Log in. Navigate to `/dashboard/analytics` (not root). | Hard refresh (Ctrl/Cmd+R). | Loader appears briefly → **no login screen** → app restores **`/dashboard/analytics`** with data. No unauthorized flashes. |
+| T2 | **Refresh exactly at expiry** | Log in. Wait until `expiresAtIso` (or ALLOTTED + BUFFER). | Hard refresh. | **401** from `/api/auth/session` → immediate **redirect to `/login`**, no dashboard/components flash. |
+| T3 | **Passive expiry via polling** | Log in. Stay on dashboard past expiry. | Do nothing; let background queries run. | First background **401** triggers single **redirect to `/login`**; protected state cleared; no repeated redirects. |
+| T4 | **Manual cookie removal** | Log in. | Delete auth cookie via devtools. Try any action / refresh. | Next request gets **401** → redirect to `/login`**. No protected UI renders. |
+| T5 | **Back-button after logout/expiry** | Reach `/login` from T2/T3/T4. | Press browser Back. | No sensitive data shows; either stays on `/login` or immediately re-redirects due to `/api/auth/session` → **401**. |
+| T6 | **Multi-tab coherence** | Open Tab A & B (both authenticated). | In Tab A, log out or wait for expiry. Switch to Tab B and act/wait. | First **401** in Tab B triggers redirect to `/login` (no stale dashboard). |
+| T7 | **Slow network/Offline during bootstrap** | Log in. Throttle network (Slow 3G) or go offline, refresh. | Reload while offline/very slow. | App stays on **loader** (not login, not dashboard). When back online, performs session check → then routes accordingly. |
+| T8 | **Return-to restore** | From an inner route (e.g., `/dashboard/goals`), force 401 (delete cookie) to jump to `/login?return_to=...`. | Log back in. | After login success, app **navigates to the original inner route**, not just `/dashboard`. |
+| T9 | **Cache-control** | Log in. Navigate dashboard. | Close tab; re-open; try back/forward navigation. | No sensitive content revealed from browser cache; protected pages always re-check session and enforce no-store. |
+
+---
+
+## Evidence Collection (What QA Captures)
+
+- **Network tab**:
+  - `/api/auth/session` shows **200** (with user) or **401** on expiry.
+  - Protected endpoints return **401** post-expiry (not 200/empty).
+  - Response headers on protected endpoints include `Cache-Control: no-store`.
+- **Application tab**:
+  - Auth cookie present with `HttpOnly`, `Secure`, `SameSite`.
+  - After 401, cookie is gone/invalid; no localStorage item claims auth.
+- **UI**:
+  - No login overlay flashes when already authenticated.
+  - After expiry, no dashboard flash; direct redirect.
+- **Console**:
+  - Single redirect, no redirect loops or unhandled promise errors.
+
+---
+
+## Common Failure Modes (and What They Mean)
+
+- **Login screen flashes on refresh** (user still logged in):  
+  ➜ Client renders login **before** server session check finishes. **Fix**: gate render behind the session query.
+
+- **Dashboard visible after expiry until click**:  
+  ➜ UI relies on client clock or cached state. **Fix**: rely on **server 401** and global interceptor; protected routes behind `<AuthGate>`.
+
+- **Back button shows stale dashboard**:  
+  ➜ Browser cached a protected page. **Fix**: `Cache-Control: no-store` on protected responses; bootstrap session check on mount.
+
+- **Multiple redirects or flicker after 401**:  
+  ➜ No debounce/guard in global handler. **Fix**: ensure a single transition to `/login`.
+
+---
+
+## Definition of Done
+
+- All tests **T1–T9 pass** on **HTTPS** app domain (production-like), including iOS Safari and Android Chrome.  
+- No protected component renders **before** a positive session check.  
+- Any **401** from API leads to a **single** redirect to `/login` and wipes protected state.  
+- Protected responses are **non-cacheable**; back/refresh cannot reveal sensitive data.
+
+---
+
+## Notes for the Engineer (minimal, low-risk changes)
+
+- **Do not** surface login UI while auth state is **unknown**; show a loader.  
+- Add/verify `GET /api/auth/session` and strict 401s.  
+- Wrap protected routes in a **single `<AuthGate>`**; wire a global **401 interceptor**.  
+- Ensure cookie flags and `Cache-Control: no-store` are set for any protected route/asset.
+
+> This is intentionally the **simplest** approach that fixes the refresh flicker and closes the “see dashboard after expiry” loopholes without complex refactors or new infra.
+
+---
