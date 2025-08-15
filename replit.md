@@ -98,6 +98,13 @@ Documentation Focus: Comprehensive README created for scaling team with complete
 - **Expired Session Protection**: Hard lockout preventing stale dashboard access after session expiry
 - **Production Security**: Eliminates authentication bypass vulnerabilities and implements defense-in-depth security model
 
+## SMS Notification System Fixes (August 2025)
+- **Runtime Error Resolution**: Fixed sendReminderSMS function environment variable references (TWILIO_FROM_NUMBER → TWILIO_PHONE_NUMBER)
+- **Unified SMS Service**: Migrated all SMS operations to centralized NotificationService with proper error handling
+- **Field Consistency**: Updated reminder button visibility logic to use tipperPhoneE164/tipperEmail fields consistently
+- **API Response Handling**: Fixed duplicate response issues in reminder endpoints with proper status reporting
+- **Service Integration**: Consolidated Twilio integration through single notification service with configuration validation
+
 ## Verified Performance Metrics
 - **Swift Profile**: 140 scans, 28.57% conversion rate, 230ms response time
 - **KD Profile**: 1,215 scans, 72.84% conversion rate, <100ms response time
