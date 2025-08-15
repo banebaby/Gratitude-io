@@ -14,7 +14,7 @@ import {
   Settings,
   BarChart3
 } from "lucide-react";
-import AdSlot from "@/components/monetization/AdSlot";
+import { AdSlot } from "@/components/monetization";
 
 interface SubscriptionData {
   plan: string;
@@ -255,8 +255,8 @@ export default function Success() {
             <AdSlot 
               placement="success_partner_ads"
               className="max-w-lg mx-auto"
-              onImpressionTracked={(adId) => console.log('Success page ad impression:', adId)}
-              onAdClicked={(adId) => console.log('Success page ad clicked:', adId)}
+              onImpressionTracked={(adId: string) => console.log('Success page ad impression:', adId)}
+              onAdClicked={(adId: string) => console.log('Success page ad clicked:', adId)}
             />
           </div>
 
