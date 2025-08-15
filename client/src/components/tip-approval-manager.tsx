@@ -58,7 +58,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
   // Send reminder mutation
   const sendReminderMutation = useMutation({
     mutationFn: async (tipId: string) => {
-      return apiRequest('POST', `/api/tips/${tipId}/send-reminder`);
+      return apiRequest('POST', `/api/tips/${tipId}/remind`);
     },
     onSuccess: (data: any) => {
       toast({
@@ -397,7 +397,7 @@ export default function TipApprovalManager({ profileHandle }: TipApprovalManager
                       </Button>
                       
                       {/* Reminder button shows only if contact info exists */}
-                      {(tip.customerPhone || tip.customerEmail) && (
+                      {(tip.tipperPhoneE164 || tip.tipperEmail) && (
                         <Button
                           size="sm"
                           variant="secondary"

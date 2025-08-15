@@ -274,8 +274,8 @@ export function registerTipApprovalRoutes(app: Express) {
           }
           break;
         case 'zelle':
-          if (profile.zelleHandle) {
-            paymentLink = `Zelle: ${profile.zelleHandle} - Amount: $${amount.toFixed(2)}`;
+          if (profile.zelleInfo) {
+            paymentLink = `Zelle: ${profile.zelleInfo} - Amount: $${amount.toFixed(2)}`;
           }
           break;
         case 'stripe':
