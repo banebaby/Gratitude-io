@@ -57,7 +57,7 @@ export class DatabaseStorage implements IStorage {
 
 
 
-  // Tip operations
+  // Tip operations - Enhanced with QR conversion tracking
   async createTip(tipData: InsertTip): Promise<Tip> {
     const result = await db.insert(tips).values({
       ...tipData,
@@ -65,22 +65,22 @@ export class DatabaseStorage implements IStorage {
     }).returning();
     
     // CRITICAL: Mark QR scan as converted if this tip came from a QR scan
-    if (tipData.sessionId) {
-      // Update recent QR scans for this profile to mark as converted
-      await db.update(qrScans).set({
-        convertedToTip: true,
-        tipId: result[0].id
-      }).where(
-        and(
-          eq(qrScans.profileId, result[0].profileId),
-          eq(qrScans.convertedToTip, false),
-          sql`${qrScans.createdAt} >= NOW() - INTERVAL '1 hour'` // Recent scans within last hour
-        )
-      );
+    if (tipData.sessionId && result[0].profileId) {
+      try {
+        // Update QR scans for this session to mark as converted
+        await db.update(qrScans).set({
+          convertedToTip: true,
+          tipId: result[0].id
+        }).where(
+          and(
+            eq(qrScans.profileId, result[0].profileId),
+            eq(qrScans.sessionId, tipData.sessionId)
+          )
+        );
+      } catch (error) {
+        console.error('Failed to mark QR scan conversion:', error);
+      }
     }
-    
-    // Real-time analytics update for production scale synchronization
-    await this.updateAnalyticsForTip(result[0].profileId, result[0]);
     
     return result[0];
   }
@@ -205,9 +205,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  // QR scan operations
+  // QR scan operations - Enhanced for user isolation
   async createQrScan(scanData: InsertQrScan): Promise<QrScan> {
-    const result = await db.insert(qrScans).values(scanData).returning();
+    const result = await db.insert(qrScans).values({
+      ...scanData,
+      createdAt: new Date()
+    }).returning();
     return result[0];
   }
 
@@ -253,9 +256,10 @@ export class DatabaseStorage implements IStorage {
     uniqueVisitors: number;
     conversionRate: number;
   }> {
+    // Optimized query with proper user isolation
     const scans = await db.select({
       totalScans: sql<number>`COUNT(*)`,
-      uniqueVisitors: sql<number>`COUNT(DISTINCT ${qrScans.ipHash})`,
+      uniqueVisitors: sql<number>`COUNT(DISTINCT ${qrScans.sessionId})`, // Use sessionId for better unique tracking
       conversions: sql<number>`COUNT(CASE WHEN ${qrScans.convertedToTip} = true THEN 1 END)`,
     }).from(qrScans).where(eq(qrScans.profileId, profileId));
 
@@ -265,7 +269,7 @@ export class DatabaseStorage implements IStorage {
     return {
       totalScans,
       uniqueVisitors: Number(scans[0]?.uniqueVisitors || 0),
-      conversionRate: totalScans > 0 ? (conversions / totalScans) * 100 : 0,
+      conversionRate: totalScans > 0 ? Math.min((conversions / totalScans) * 100, 100) : 0, // Cap at 100%
     };
   }
 
@@ -291,15 +295,20 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(profiles.createdAt));
   }
 
-  async trackQrScan(scanData: any): Promise<{ id: string }> {
-    const result = await this.createQrScan(scanData);
+  async trackQrScan(profileId: string, scanData: any): Promise<{ id: string }> {
+    // Enhanced QR tracking with proper user isolation
+    const insertData: InsertQrScan = {
+      profileId: profileId,
+      sessionId: scanData.sessionId || `scan_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      ipHash: scanData.ipHash || null,
+      userAgent: scanData.userAgent || null,
+      referrer: scanData.referrer || null,
+      convertedToTip: false,
+      tipId: null,
+    };
     
-    // Update analytics cache for real-time dashboard
-    if (scanData.profileId) {
-      await this.recalculateProfileAnalytics(scanData.profileId);
-    }
-    
-    return { id: result.id };
+    const result = await db.insert(qrScans).values(insertData).returning();
+    return { id: result[0].id };
   }
 
   async trackImpression(data: {

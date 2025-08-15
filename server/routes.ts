@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import Stripe from "stripe";
 import { DatabaseStorage } from "./database-storage";
+import { qrAnalyticsService } from "./qr-analytics-service";
 
 import { registerTipApprovalRoutes } from "./routes/tip-approval";
 import { getProFeatures, isProUser, canAccessFeature, requireProFeature } from "./entitlements";
@@ -825,61 +826,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Track QR code scans - Enhanced for multi-user isolation
+  // Track QR code scans - Production-ready with enhanced user isolation
   app.post('/api/qr/track', async (req, res) => {
     try {
-      const { userHandle, metadata } = req.body;
+      const { userHandle, profileId, sessionId, metadata } = req.body;
       
-      if (!userHandle) {
-        return res.status(400).json({ error: 'User handle required' });
+      // Support both userHandle and direct profileId for flexibility
+      let targetProfileId = profileId;
+      
+      if (!targetProfileId && userHandle) {
+        const profile = await storage.getProfileByHandle(userHandle);
+        if (!profile) {
+          return res.status(404).json({ error: 'Profile not found' });
+        }
+        targetProfileId = profile.id;
+      }
+      
+      if (!targetProfileId) {
+        return res.status(400).json({ error: 'Profile ID or handle required' });
       }
 
-      // Find profile by handle
-      const profile = await storage.getProfileByHandle(userHandle);
-      if (!profile) {
-        return res.status(404).json({ error: 'Profile not found' });
-      }
-
-      // Enhanced QR scan tracking with proper session isolation
-      const scanData = {
-        profileId: profile.id,
-        sessionId: req.body.sessionId || `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        ipAddress: req.ip || req.connection.remoteAddress || '',
+      // Enhanced scan tracking with proper user isolation and scalability
+      const scanResult = await qrAnalyticsService.trackQRScan(targetProfileId, {
+        sessionId: sessionId || undefined,
+        ipHash: hashIp(getClientIp(req)),
         userAgent: req.headers['user-agent'] || '',
         referrer: req.headers.referer || '',
-        deviceInfo: metadata?.deviceInfo || '',
+        deviceInfo: metadata?.deviceInfo || null,
         location: metadata?.location || null
-      };
-
-      // Create QR scan record with proper user isolation
-      await storage.createQrScan(scanData);
-      
-      // Prevent caching of tracking requests
-      res.set({
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache'
       });
       
-      res.json({ success: true, sessionId: scanData.sessionId });
+      // Anti-tracking headers
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      });
+      
+      res.json({ 
+        success: true, 
+        scanId: scanResult.id,
+        sessionId: scanResult.sessionId
+      });
     } catch (error) {
       console.error('QR tracking error:', error);
       res.status(500).json({ error: 'Failed to track QR scan' });
     }
   });
 
-  // Get QR analytics for a user
+  // Get comprehensive QR analytics with enhanced user isolation
   app.get('/api/qr/analytics/:handle', async (req, res) => {
     try {
       const { handle } = req.params;
       
-      // Find profile by handle
+      // Find profile by handle with proper user isolation
       const profile = await storage.getProfileByHandle(handle);
       if (!profile) {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      // Get QR analytics
-      const analytics = await storage.getQRAnalytics(profile.userId);
+      // Get comprehensive analytics using enhanced service
+      const analytics = await qrAnalyticsService.getQRAnalytics(profile.id);
+      
+      // Add cache headers for performance
+      res.set({
+        'Cache-Control': 'public, max-age=300', // 5 minute cache
+        'ETag': `"analytics-${profile.id}-${Date.now()}"`
+      });
       
       res.json(analytics);
     } catch (error) {
