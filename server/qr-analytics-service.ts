@@ -133,10 +133,13 @@ export class QRAnalyticsService {
         .from(qrScans)
         .where(eq(qrScans.profileId, profileId)),
       
-      // Unique visitors (by session)
+      // Unique visitors (by session) - handle NULL sessions properly
       db.select({ count: countDistinct(qrScans.sessionId) })
         .from(qrScans)
-        .where(eq(qrScans.profileId, profileId)),
+        .where(and(
+          eq(qrScans.profileId, profileId),
+          sql`${qrScans.sessionId} IS NOT NULL`
+        )),
       
       // Successful conversions
       db.select({ count: count() })
@@ -151,10 +154,13 @@ export class QRAnalyticsService {
     const uniqueVisitorsCount = uniqueVisitors[0]?.count || 0;
     const conversionsCount = conversions[0]?.count || 0;
 
+    // Fix conversion rate calculation - ensure it's accurate
+    const conversionRate = totalScansCount > 0 ? Number(((conversionsCount / totalScansCount) * 100).toFixed(2)) : 0;
+    
     return {
       totalScans: totalScansCount,
       uniqueVisitors: uniqueVisitorsCount,
-      conversionRate: totalScansCount > 0 ? Math.min((conversionsCount / totalScansCount) * 100, 100) : 0
+      conversionRate: Math.min(conversionRate, 100) // Cap at 100%
     };
   }
 
@@ -212,7 +218,10 @@ export class QRAnalyticsService {
         uniqueSessions: countDistinct(qrScans.sessionId)
       })
       .from(qrScans)
-      .where(eq(qrScans.profileId, profileId)),
+      .where(and(
+        eq(qrScans.profileId, profileId),
+        sql`${qrScans.sessionId} IS NOT NULL`
+      )),
       
       db.select({ conversions: count() })
       .from(qrScans)
@@ -226,11 +235,14 @@ export class QRAnalyticsService {
     const uniqueSessions = scansResult[0]?.uniqueSessions || 0;
     const conversions = conversionsResult[0]?.conversions || 0;
 
+    // Fix conversion rate calculation to be accurate
+    const conversionRate = scans > 0 ? Number(((conversions / scans) * 100).toFixed(2)) : 0;
+
     return {
       scans,
       uniqueSessions,
       conversions,
-      conversionRate: scans > 0 ? Math.min((conversions / scans) * 100, 100) : 0
+      conversionRate: Math.min(conversionRate, 100)
     };
   }
 
@@ -272,6 +284,13 @@ export class QRAnalyticsService {
   private invalidateUserCache(profileId: string): void {
     const cacheKey = `qr_analytics_${profileId}`;
     this.cache.delete(cacheKey);
+  }
+
+  /**
+   * Clear all cache (for testing purposes)
+   */
+  clearAllCache(): void {
+    this.cache.clear();
   }
 
   /**

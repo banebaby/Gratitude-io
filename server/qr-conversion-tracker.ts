@@ -73,22 +73,23 @@ export class QRConversionTracker {
    */
   async getConversionFunnel(profileId: string, timeRange?: { start: Date; end: Date }) {
     try {
-      let scansQuery = db.select().from(qrScans).where(eq(qrScans.profileId, profileId));
-      let tipsQuery = db.select().from(tips).where(eq(tips.profileId, profileId));
+      // Build proper queries with conditional time filtering
+      let scansConditions = [eq(qrScans.profileId, profileId)];
+      let tipsConditions = [eq(tips.profileId, profileId)];
 
       if (timeRange) {
-        scansQuery = scansQuery.where(and(
-          eq(qrScans.profileId, profileId),
+        scansConditions.push(
           sql`${qrScans.createdAt} >= ${timeRange.start}`,
           sql`${qrScans.createdAt} <= ${timeRange.end}`
-        ));
-        
-        tipsQuery = tipsQuery.where(and(
-          eq(tips.profileId, profileId),
+        );
+        tipsConditions.push(
           sql`${tips.createdAt} >= ${timeRange.start}`,
           sql`${tips.createdAt} <= ${timeRange.end}`
-        ));
+        );
       }
+
+      const scansQuery = db.select().from(qrScans).where(and(...scansConditions));
+      const tipsQuery = db.select().from(tips).where(and(...tipsConditions));
 
       const [scans, tipResults] = await Promise.all([
         scansQuery,

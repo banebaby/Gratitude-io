@@ -885,6 +885,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
+      // Clear cache if requested for testing
+      if (req.query.nocache) {
+        qrAnalyticsService.clearAllCache();
+      }
+      
       // Get comprehensive analytics using enhanced service
       const analytics = await qrAnalyticsService.getQRAnalytics(profile.id);
       
