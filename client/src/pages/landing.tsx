@@ -87,7 +87,7 @@ export default function Landing() {
           >
             <img 
               src={logoImage} 
-              alt="Gratitude.io" 
+              alt="TipLink" 
               className="h-12 w-auto"
             />
           </motion.div>
@@ -187,7 +187,7 @@ export default function Landing() {
               }}
               style={{ backgroundSize: "300% auto" }}
             >
-              Gratitude<motion.span 
+              Tip<motion.span 
                 className="bg-gradient-to-r from-orange-400 to-amber-500 bg-clip-text text-transparent"
                 animate={{ 
                   backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
@@ -196,7 +196,7 @@ export default function Landing() {
                   backgroundPosition: { duration: 4, repeat: Infinity, ease: "easeInOut" }
                 }}
                 style={{ backgroundSize: "200% auto" }}
-              >.io</motion.span>
+              >Link</motion.span>
             </motion.span>
           </motion.h1>
           

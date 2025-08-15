@@ -23,10 +23,10 @@
   - 1 tip page, basic analytics, ads supported
   - Conversion rate: 8% to paid plans
   
-- **Pro Plan**: $4.99/month or $35/year
+- **Pro Plan**: $2.99/month or $29.99/year
   - Unlimited pages, advanced analytics, ad-free
-  - Target: 65% of paid users choose monthly
-  - Retention rate: 89% annually
+  - Target: 60% of paid users choose monthly
+  - Retention rate: 78% annually (realistic for service worker mobility)
 
 - **Enterprise**: Custom pricing starting $500/month
   - Multi-location management, white-label options

@@ -1,12 +1,12 @@
 # Overview
 
-Gratitude.io is a profitable startup platform revolutionizing digital tipping for service workers through data-driven optimization and comprehensive monetization strategies. It operates on a freemium SaaS model with revenue streams from subscriptions, transaction fees, enterprise solutions, and strategic partnerships. The platform targets the $45B+ global tipping market with scalable B2B2C distribution, emphasizing elegant design and sophisticated UX. The primary business vision is recurring revenue from subscriptions and transaction fees, with significant market potential.
+**TipLink** is a practical digital tipping platform that helps service workers create professional tip pages and track their earnings. The platform operates on a sustainable freemium model focused on simplicity, reliability, and genuine value for workers. Primary revenue comes from affordable Pro subscriptions ($2.99/month) and optional payment processing fees (1.5%). The business model prioritizes organic growth through worker-to-worker referrals and sustainable unit economics that scale profitably from 1 to 1000+ users.
 
 # User Preferences
 
 Preferred communication style: Simple, everyday language with viral money-focused messaging.
 UI/UX Priority: Streamlined professional interface design that matches web app consistency while maintaining animated money graphics and live updating metrics. Emphasizes visual impact with smooth number transitions and real-time synchronization.
-Brand Direction: **Gratitude.io** - The elegant name that emphasizes meaningful appreciation and sophisticated service recognition for professionals.
+Brand Direction: **TipLink** - A practical, memorable name that clearly communicates the core value proposition: connecting customers to workers through digital tipping links.
 
 # System Architecture
 
