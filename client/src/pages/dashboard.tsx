@@ -27,15 +27,14 @@ export default function Dashboard() {
     retry: false,
   });
 
-  // Fetch analytics - force fresh data
+  // Fetch analytics - optimized for performance
   const { data: analytics, isLoading: analyticsLoading, refetch: refetchAnalytics } = useQuery({
     queryKey: ['/api/analytics'],
     queryFn: async () => {
       const res = await fetch('/api/analytics', {
         credentials: 'include',
         headers: {
-          'Cache-Control': 'no-cache',
-          'Pragma': 'no-cache'
+          'X-Timezone': Intl.DateTimeFormat().resolvedOptions().timeZone
         }
       });
       if (!res.ok) throw new Error('Failed to fetch analytics');
@@ -43,9 +42,9 @@ export default function Dashboard() {
     },
     enabled: !!authUser,
     retry: false,
-    staleTime: 0,
+    staleTime: 30000, // Cache for 30 seconds
     refetchOnWindowFocus: true,
-    refetchInterval: 1000, // Fastest refresh every 1 second
+    refetchInterval: 30000, // Refresh every 30 seconds instead of 1 second
   });
 
   // Typing animation effect

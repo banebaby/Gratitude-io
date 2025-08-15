@@ -58,8 +58,8 @@ export class DailyCacheService {
       .orderBy(desc(dailyAnalyticsCache.lastUpdated))
       .limit(1);
 
-    // Check if cache is less than 1 minute old (faster refresh for multi-user)
-    const cacheValidThreshold = 1 * 60 * 1000; // 1 minute for real-time multi-user updates
+    // Check if cache is less than 5 minutes old (optimized for performance)
+    const cacheValidThreshold = 5 * 60 * 1000; // 5 minutes for optimal performance
     const isValidCache = existingCache.length > 0 && 
       existingCache[0].lastUpdated &&
       (new Date().getTime() - new Date(existingCache[0].lastUpdated).getTime() < cacheValidThreshold);
