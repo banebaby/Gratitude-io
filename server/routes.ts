@@ -2169,6 +2169,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test SMS endpoint
+  app.post('/api/test/send-sms', async (req, res) => {
+    try {
+      const { to, message } = req.body;
+      const success = await notificationService.sendSMS({ to, message });
+      res.json({ 
+        success, 
+        message: success ? 'SMS sent successfully' : 'SMS service not configured',
+        to: to 
+      });
+    } catch (error) {
+      console.error('Test SMS error:', error);
+      res.status(500).json({ error: 'Failed to send test SMS' });
+    }
+  });
+
   // ============================================
   // REVIEW ROUTES - Pro Feature
   // ============================================
