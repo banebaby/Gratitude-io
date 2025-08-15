@@ -26,6 +26,10 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  // Get return_to parameter from URL for post-login redirect
+  const urlParams = new URLSearchParams(window.location.search);
+  const returnTo = urlParams.get('return_to');
+
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -50,13 +54,20 @@ export default function Login() {
         description: 'Redirecting to your dashboard...',
       });
       
-      // Update auth state immediately and redirect to dashboard
+      // Update auth state immediately 
       queryClient.setQueryData(['/api/auth/user'], data.user);
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       
-      // Check if user needs profile setup or can go to dashboard
-      const needsProfile = !data.user?.profileCompleted;
-      const destination = needsProfile ? '/profile-setup' : '/dashboard';
+      // Determine redirect destination based on return_to or profile status
+      let destination = '/dashboard';
+      
+      if (returnTo) {
+        destination = decodeURIComponent(returnTo);
+      } else {
+        const needsProfile = !data.user?.profileCompleted;
+        destination = needsProfile ? '/profile-setup' : '/dashboard';
+      }
       
       setTimeout(() => setLocation(destination), 500);
     },

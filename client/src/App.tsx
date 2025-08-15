@@ -15,6 +15,7 @@ import { NavigationProvider } from "@/contexts/NavigationContext";
 import { createLazyComponent } from "@/components/LazyWrapper";
 import { UnifiedNavigation } from "@/components/UnifiedNavigation";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AuthGate } from "@/components/AuthGate";
 
 // Core pages (immediate load)
 import Landing from "@/pages/landing";
@@ -42,193 +43,112 @@ const PaymentSetup = createLazyComponent(() => import("@/pages/payment-setup"));
 const QrLinks = createLazyComponent(() => import("@/pages/qr-links"));
 
 function Router() {
-  const { isAuthenticated, isLoading, user } = useAuthPersistence();
-  const { isPro } = useEntitlements();
   const [location] = useLocation();
-  const prevLocationRef = useRef(location);
-
-  // Simple location tracking without conflicting animations
-  useEffect(() => {
-    prevLocationRef.current = location;
-  }, [location]);
-
-  // Show overlay loading - no separate page
-  const showOverlayLoader = isLoading;
 
   const isTipPage = location.startsWith('/u/');
-  const showNavigation = isAuthenticated && !isTipPage;
+  const isPublicPage = ['/', '/login', '/signup'].includes(location) || 
+                      location.startsWith('/u/') || 
+                      location.startsWith('/success') || 
+                      location.startsWith('/checkout');
 
   return (
     <div className="min-h-screen relative">
       {/* Unified App Background */}
       <div className="app-background" />
       
+      <Switch>
+        {/* Public routes - no auth required */}
+        <Route path="/" component={Landing} />
+        <Route path="/login" component={Login} />
+        <Route path="/signup" component={Signup} />
+        <Route path="/u/:handle" component={TipPage} />
+        <Route path="/success" component={Success} />
+        <Route path="/checkout" component={Checkout} />
+        
+        {/* All protected routes wrapped in AuthGate */}
+        <Route>
+          {(params) => {
+            // Check if this is a protected route
+            const protectedPaths = ['/dashboard', '/analytics', '/qr-links', '/approval', 
+                                  '/account-settings', '/profile', '/profile-setup', 
+                                  '/profile-settings', '/subscribe', '/home', '/pricing'];
+            
+            const isProtectedRoute = protectedPaths.some(path => location.startsWith(path));
+            
+            if (!isProtectedRoute) {
+              return <NotFound />;
+            }
+            
+            return (
+              <AuthGate>
+                <ProtectedContent />
+              </AuthGate>
+            );
+          }}
+        </Route>
+      </Switch>
+    </div>
+  );
+}
+
+function ProtectedContent() {
+  const { isAuthenticated, isLoading, user } = useAuthPersistence();
+  const [location] = useLocation();
+
+  return (
+    <>
       {/* Unified Navigation - responsive for all devices */}
-      {showNavigation && <UnifiedNavigation />}
-      
-      {/* Blur overlay during loading */}
-      {showOverlayLoader && (
-        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-md" />
-      )}
+      <UnifiedNavigation />
       
       {/* Main Content with responsive margins */}
-      <div 
-        className={cn(
-          "transition-all duration-300",
-          showNavigation ? "pb-20 md:pb-0 md:ml-16" : ""
-        )}
-      >
+      <div className="transition-all duration-300 pb-20 md:pb-0 md:ml-16">
         <Switch>
-          {/* Public routes - available to everyone */}
-          <Route path="/">
-            {isAuthenticated ? (
-              <ProtectedRoute requireProfile={true}>
-                <Dashboard />
-              </ProtectedRoute>
-            ) : (
-              <Landing />
-            )}
+          <Route path="/home">
+            <ProtectedRoute requireProfile={true}>
+              <Dashboard />
+            </ProtectedRoute>
           </Route>
-          <Route path="/login" component={Login} />
-          <Route path="/signup" component={Signup} />
+          <Route path="/pricing" component={Pricing} />
           
-          {/* Public tip collection - no auth required */}
-          <Route path="/u/:handle" component={TipPage} />
-          <Route path="/success" component={Success} />
-          <Route path="/checkout" component={Checkout} />
+          {/* Profile management - unified system */}
+          <Route path="/profile-setup" component={ProfileSetupRequired} />
+          <Route path="/profile-settings" component={UnifiedProfile} />
+          <Route path="/profile" component={UnifiedProfile} />
           
-          {/* Auth-protected public pages */}
-          {isAuthenticated ? (
-            <>
-              <Route path="/home">
-                <ProtectedRoute requireProfile={true}>
-                  <Dashboard />
-                </ProtectedRoute>
-              </Route>
-              <Route path="/pricing" component={Pricing} />
-            </>
-          ) : (
-            <>
-              <Route path="/home">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/pricing">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-            </>
-          )}
+          {/* Main feature pages - require profile setup completion */}
+          <Route path="/dashboard">
+            <ProtectedRoute requireProfile={true}>
+              <Dashboard />
+            </ProtectedRoute>
+          </Route>
           
-          {/* Protected routes - require authentication */}
-          {isAuthenticated ? (
-            <>
-              {/* Profile management - unified system */}
-              <Route path="/profile-setup" component={ProfileSetupRequired} />
-              <Route path="/profile-settings" component={UnifiedProfile} />
-              <Route path="/profile" component={UnifiedProfile} />
-              
-              {/* Main feature pages - require profile setup completion */}
-              <Route path="/dashboard">
-                <ProtectedRoute requireProfile={true}>
-                  <Dashboard />
-                </ProtectedRoute>
-              </Route>
-              
-              {/* All main features require profile setup completion */}
-              <Route path="/analytics">
-                <ProtectedRoute requireProfile={true}>
-                  <Analytics />
-                </ProtectedRoute>
-              </Route>
-              <Route path="/qr-links">
-                <ProtectedRoute requireProfile={true}>
-                  <QrLinks />
-                </ProtectedRoute>
-              </Route>
-              <Route path="/approval">
-                <ProtectedRoute requireProfile={true}>
-                  <TipManagement />
-                </ProtectedRoute>
-              </Route>
-              <Route path="/account-settings">
-                <ProtectedRoute requireProfile={true}>
-                  <AccountSettings />
-                </ProtectedRoute>
-              </Route>
-              
-              {/* Other protected routes */}
-              <Route path="/subscribe" component={Subscribe} />
-            </>
-          ) : (
-            <>
-              {/* Redirect all protected routes to login for unauthenticated users */}
-              <Route path="/dashboard">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/profile-setup">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/profile-settings">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/profile">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/analytics">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/qr-links">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/approval">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/account-settings">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-              <Route path="/subscribe">
-                {() => {
-                  window.location.href = '/login';
-                  return null;
-                }}
-              </Route>
-            </>
-          )}
+          {/* All main features require profile setup completion */}
+          <Route path="/analytics">
+            <ProtectedRoute requireProfile={true}>
+              <Analytics />
+            </ProtectedRoute>
+          </Route>
+          <Route path="/qr-links">
+            <ProtectedRoute requireProfile={true}>
+              <QrLinks />
+            </ProtectedRoute>
+          </Route>
+          <Route path="/approval">
+            <ProtectedRoute requireProfile={true}>
+              <TipManagement />
+            </ProtectedRoute>
+          </Route>
+          <Route path="/account-settings">
+            <ProtectedRoute requireProfile={true}>
+              <AccountSettings />
+            </ProtectedRoute>
+          </Route>
           
-          {/* 404 fallback */}
-          <Route component={NotFound} />
+          {/* Other protected routes */}
+          <Route path="/subscribe" component={Subscribe} />
         </Switch>
       </div>
-    </div>
+    </>
   );
 }
 

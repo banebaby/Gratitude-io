@@ -19,7 +19,7 @@ export function useAuthPersistence() {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, [queryClient]);
 
-  console.log('[AUTH DEBUG] useAuthPersistence - isAuthenticated:', isAuthenticated, 'isLoading:', isLoading, 'user:', user?.email || 'none');
+  console.log('[AUTH DEBUG] useAuthPersistence - isAuthenticated:', isAuthenticated, 'isLoading:', isLoading, 'user:', (user as any)?.email || 'none');
 
   return {
     isAuthenticated,

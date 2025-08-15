@@ -111,9 +111,14 @@ function verifyToken(token: string): { userId: string } | null {
 
 // Remove duplicate getCurrentUser - using centralized auth from auth.ts
 
-// Enhanced authentication middleware with fallback user resolution
+// Enhanced authentication middleware with fallback user resolution and cache control
 async function isAuthenticated(req: any, res: any, next: any) {
   try {
+    // Set no-cache headers for all protected routes
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+
     // First check if user is already loaded by global middleware
     if (req.user) {
       return next();
@@ -175,6 +180,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================
   // AUTHENTICATION ROUTES
   // ============================================
+
+  // Session check endpoint for auth bootstrap (as per AUTH-REFRESH-LOCKDOWN playbook)
+  app.get('/api/auth/session', async (req, res) => {
+    try {
+      // Set no-cache headers for security
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+
+      if (!req.user) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      // Calculate session expiry (7 days from now, same as JWT)
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+      res.json({
+        user: {
+          id: req.user.id,
+          email: req.user.email,
+          firstName: req.user.firstName,
+          lastName: req.user.lastName,
+          plan: req.user.plan || 'free',
+          profileImageUrl: req.user.profileImageUrl
+        },
+        session: {
+          expiresAtIso: expiresAt.toISOString()
+        }
+      });
+    } catch (error) {
+      console.error('Session check error:', error);
+      res.status(401).json({ error: 'Session validation failed' });
+    }
+  });
 
   app.post('/api/auth/signup', async (req, res) => {
     try {

@@ -21,7 +21,7 @@ export function getSession() {
     rolling: true, // Refresh session on each request
     cookie: {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === 'production',
       maxAge: sessionTtl,
       sameSite: 'lax',
       domain: undefined, // Don't set domain for localhost
