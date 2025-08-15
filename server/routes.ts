@@ -56,8 +56,11 @@ import {
   insertQrScanSchema,
   insertMonthlyGoalSchema,
   type User,
-  type MonthlyGoal
+  type MonthlyGoal,
+  tips
 } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
+import { db } from "./db";
 
 // JWT secret for session tokens
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-here';
@@ -1583,7 +1586,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create tip only from real payment completion - NO MANUAL CREATION
   app.post('/api/tips', async (req, res) => {
     try {
-      const { paymentIntentId, profileId, paymentMethod, amount } = req.body;
+      const { paymentIntentId, profileId, paymentMethod, amount, sessionId } = req.body;
       
       // REQUIRE payment verification for all tip creation
       if (!paymentIntentId && paymentMethod === 'stripe') {
@@ -1600,6 +1603,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log('Verifying Stripe payment:', paymentIntentId);
       }
 
+      // CRITICAL FIX: Retrieve tipper contact info from tip attempt if sessionId provided
+      let tipperContactData = {};
+      if (sessionId) {
+        console.log(`[TIP-CREATION] Looking for tip attempt with sessionId: ${sessionId}, profileId: ${profileId}`);
+        try {
+          // Look for the PENDING tip attempt, not the completed tip
+          const allTipsForSession = await db.select().from(tips)
+            .where(
+              and(
+                eq(tips.sessionId, sessionId),
+                eq(tips.profileId, profileId),
+                eq(tips.status, 'pending')
+              )
+            )
+            .limit(1);
+          
+          const existingTipAttempt = allTipsForSession[0];
+          console.log('[TIP-CREATION] Query result:', existingTipAttempt);
+          
+          if (existingTipAttempt) {
+            console.log('[TIP-CREATION] Found tip attempt with contact info:', {
+              tipperName: existingTipAttempt.tipperName,
+              tipperContactMethod: existingTipAttempt.tipperContactMethod,
+              tipperEmail: existingTipAttempt.tipperEmail,
+              tipperPhoneE164: existingTipAttempt.tipperPhoneE164,
+              tipperOptIn: existingTipAttempt.tipperOptIn
+            });
+            
+            // Transfer tipper contact info from tip attempt to final tip
+            tipperContactData = {
+              tipperName: existingTipAttempt.tipperName,
+              tipperContactMethod: existingTipAttempt.tipperContactMethod,
+              tipperEmail: existingTipAttempt.tipperEmail,
+              tipperPhoneE164: existingTipAttempt.tipperPhoneE164,
+              tipperOptIn: existingTipAttempt.tipperOptIn
+            };
+            console.log('[TIP-CREATION] tipperContactData prepared:', tipperContactData);
+          } else {
+            console.log(`[TIP-CREATION] No tip attempt found for sessionId: ${sessionId}`);
+          }
+        } catch (error) {
+          console.error('[TIP-CREATION] Error retrieving tip attempt:', error);
+        }
+      } else {
+        console.log('[TIP-CREATION] No sessionId provided');
+      }
+
       // Only create tip after payment verification
       const tipData = {
         profileId,
@@ -1610,6 +1660,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         customerEmail: req.body.customerEmail || null,
         customerPhone: req.body.customerPhone || null,
         customerContactType: req.body.customerContactType || null,
+        // TIPPER CONTACT FIELDS - transferred from tip attempt
+        ...tipperContactData,
         note: req.body.note || null,
         rating: req.body.rating || null,
         reviewText: req.body.reviewText || null,
@@ -1620,7 +1672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         verificationScore: '0', // No verification confidence until verified
         deviceInfo: req.body.deviceInfo || null,
         referrer: req.headers.referer || null,
-        sessionId: req.body.sessionId || null
+        sessionId: sessionId || null
       };
 
       const newTip = await storage.createTip(tipData);
